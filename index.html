@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261129-client-exit';
+const APP_RELEASE='20261129-egress-deltas';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -917,7 +917,10 @@ function scheduleFinancialSnapshotRefresh(loanId=null){
     if(financialRefreshPromise){ scheduleFinancialSnapshotRefresh(); return; }
     const ids=pendingFullFinancialRefresh?null:[...pendingFinancialLoanIds];
     pendingFinancialLoanIds.clear(); pendingFullFinancialRefresh=false;
-    await refreshFinancialSnapshot(ids?.length?ids:null);
+    // Assignment/member events still verify visibility for the whole portfolio,
+    // but an existing snapshot only needs rows changed since its checkedAt.
+    // Targeted payment events continue to recheck the selected loans in full.
+    await refreshFinancialSnapshot(ids?.length?ids:null,{incremental:!ids?.length});
     scheduleRealtimeRender();
   },1500);
 }
