@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261126-member-review-count';
+const APP_RELEASE='20261129-client-exit';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -3421,6 +3421,7 @@ async function approveMemberReg(id, btn){
     if(btn){ btn.disabled = false; btn.textContent = 'Approve'; }
     return toast('This client is already active.','warn');
   }
+  if(m?.exited_at) return toast('This client has formally exited. Their account is retained as history.','warn');
   if(!(await ensureFreshToken())) return;
   const { error } = await sb.from('pb_members').update({ status:'active' }).eq('id', id);
   if(error){
@@ -4384,7 +4385,7 @@ let _memberPageIndexes=null;
 function pageMembers(){
   const ctx = state.viewCtx || {};
   const filterGroup  = ctx.groupId || '';
-  const filterStatus = ctx.memberStatus || 'all';
+  const filterStatus = ctx.memberStatus || 'current';
   const r = state.staff?.app_role || state.staff?.role || 'officer';
   const isAdmin = state.staff.role === 'admin';
   const canApprove = can('approve_group');
@@ -4431,7 +4432,9 @@ function pageMembers(){
     return g?.officer_id === state.staff.id || m.officer_id === state.staff.id;
   });
   if(filterGroup) list = list.filter(m=>m.group_id===filterGroup);
-  if(filterStatus !== 'all') list = list.filter(m=>m.status===filterStatus);
+  if(filterStatus==='current') list=list.filter(m=>!m.exited_at);
+  else if(filterStatus==='exited') list=list.filter(m=>!!m.exited_at);
+  else if(filterStatus!=='all') list=list.filter(m=>!m.exited_at && m.status===filterStatus);
   const q = (state._memberSearch||'').toLowerCase();
   if(q) list = list.filter(m => (m.full_name||'').toLowerCase().includes(q) || (m.national_id||'').includes(q) || (m.phone||'').includes(q));
   const duplicateCount = list.filter(isDuplicateFast).length;
@@ -4467,7 +4470,9 @@ function pageMembers(){
         ${state.data.groups.filter(g=>canSeeAllPortfolio||canApprove||isSupervisorScoped()||g.officer_id===state.staff.id).map(g=>`<option value="${g.id}" ${filterGroup===g.id?'selected':''}>${g.name}</option>`).join('')}
       </select>
       <select id="mem-status" style="max-width:160px">
-        <option value="all" ${filterStatus==='all'?'selected':''}>All statuses</option>
+        <option value="current" ${filterStatus==='current'?'selected':''}>Current records</option>
+        <option value="exited" ${filterStatus==='exited'?'selected':''}>Exited clients / History</option>
+        <option value="all" ${filterStatus==='all'?'selected':''}>All retained records</option>
         <option value="active" ${filterStatus==='active'?'selected':''}>Active only</option>
         <option value="pending" ${filterStatus==='pending'?'selected':''}>Pending approval</option>
         <option value="inactive" ${filterStatus==='inactive'?'selected':''}>Inactive</option>
@@ -4490,7 +4495,7 @@ function pageMembers(){
             const safeDup = isSafeDuplicateFast(m);
             const isPending  = m.status === 'pending';
             const isInactive = m.status === 'inactive';
-            const statusBadge = isPending
+            const statusBadge = m.exited_at ? `<span class="badge b-grey">Exited · History</span>` : isPending
               ? `<span class="badge b-yellow">⏳ Pending</span>`
               : isInactive
                 ? `<span class="badge b-grey">Inactive</span>`
@@ -4539,20 +4544,57 @@ function memberActions(ev, id){
   showActMenu(ev, [
     { label:'View profile', onClick: ()=>{ go('memberProfile', { memberId: id }); } },
     { label:'Edit details', onClick: ()=>openMemberEdit(m) },
-    ...(canManageStatus && m?.status === 'inactive' ? [{ label:'Activate member', onClick: ()=>activateMemberAccount(id) }] : []),
-    ...(canManageStatus && m?.status === 'active' && savingsBalance > 0 ? [{ label:'Refund savings and close account', danger:true, onClick: ()=>openSavingsRefundAndClose(id) }] : []),
+    ...(canManageStatus && !m.exited_at && m?.status === 'inactive' ? [{ label:'Activate member', onClick: ()=>activateMemberAccount(id) }] : []),
+    ...(canManageStatus && !m.exited_at && m?.status === 'active' && savingsBalance > 0 ? [{ label:'Refund savings and close account', danger:true, onClick: ()=>openSavingsRefundAndClose(id) }] : []),
+    ...(canApproveClientExit() && !m.exited_at ? [{label:'Review and approve exit',onClick:()=>openMemberExit(id)}] : []),
     ...(canRemoveDuplicate ? [{ label:'Delete empty duplicate', danger:true, onClick: ()=>deleteEmptyDuplicateMember(id) }] : []),
     'sep',
-    ...(canManageStatus ? [{ label:'Deactivate member', danger:true, onClick: ()=>confirmDialog(`Deactivate "${m.full_name}"? They will no longer appear in active member lists.`, async()=>{
+    ...(canManageStatus && !m.exited_at ? [{ label:'Deactivate member', danger:true, onClick: ()=>confirmDialog(`Deactivate "${m.full_name}"? They will no longer appear in active member lists.`, async()=>{
       const { error } = await sb.from('pb_members').update({ status:'inactive' }).eq('id',id);
       if(error) return toast(error.message,'error');
       m.status='inactive'; audit('deactivate','pb_members',id); render(); toast('Member deactivated','success');
     }, { title:'Deactivate member', danger:true }) }] : [])
   ]);
 }
+function canApproveClientExit(){ return ['admin','ceo'].includes(currentStaffRole()); }
+async function openMemberExit(id){
+  if(!canApproveClientExit() || !(await ensureFreshToken())) return;
+  const epoch=state._accountEpoch,staffId=state.staff?.id;
+  const member=state.data.members.find(m=>String(m.id)===String(id));
+  const {data:review,error}=await sb.rpc('pb_review_member_exit',{p_member_id:id,p_approve:false});
+  if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+  if(error) return toast('Exit review could not be loaded. '+error.message,'error');
+  if(review.already_exited) return toast('This client has already exited. Their history is retained.','info');
+  let submitting=false;
+  modal({title:'Review client exit',body:`
+    <p><b>${statementHtml(member?.full_name||'Client')}</b></p>
+    <div class="notice notice-info">Exit removes the client from current lists and preserves their profile and transaction history. Total retained members stays unchanged.</div>
+    <p>Savings to settle: <b>${KES(review.savings_balance)}</b> · Deposits to resolve: <b>${KES(review.remaining_deposits)}</b></p>
+    ${(review.loans||[]).map(l=>`<p>${statementHtml(l.asset_name||'Loan')} · ${statementHtml(l.status)} · Remaining <b>${KES(l.remaining)}</b></p>`).join('')}
+    ${review.eligible?'<div class="notice notice-info">All financial checks passed. Fully paid active loans will close when exit is approved, regardless of maturity date.</div>':`<div class="notice notice-warn">${(review.blockers||[]).map(statementHtml).join('<br>')}</div>`}
+    ${review.eligible?'<div class="field"><label>Exit reason / approval reference</label><textarea id="member-exit-reason" rows="3"></textarea></div>':''}
+  `,actions:[{label:'Back',onClick:closeModal},...(review.eligible?[{label:'Approve exit',cls:'btn-danger',onClick:async()=>{
+    if(submitting) return;
+    const reason=$('member-exit-reason')?.value?.trim();
+    if(!reason || reason.length<5) return toast('Enter an exit reason of at least five characters.','warn');
+    submitting=true;
+    try{
+      if(!(await ensureFreshToken()) || epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+      const {data,error}=await sb.rpc('pb_review_member_exit',{p_member_id:id,p_reason:reason,p_approve:true});
+      if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+      if(error) return toast(error.message,'error');
+      if(!data.approved && !data.already_exited){closeModal();await openMemberExit(id);return toast('Balances changed. Review the current checks.','warn');}
+      if(member){member.status='inactive';member.exited_at=data.exited_at;member.exited_by_staff_id=staffId;member.exit_reason=reason;}
+      closeModal();
+      await smartLoadAll();
+      render();toast('Client exited. Profile and financial history retained.','success');
+    }finally{submitting=false;}
+  }}]:[])]});
+}
 async function activateMemberAccount(id){
   const m = state.data.members.find(x=>x.id===id);
   if(!m) return;
+  if(m.exited_at) return toast('This client has formally exited. Their account is retained as history.','warn');
   if(!(await ensureFreshToken())) return;
   const { error } = await sb.from('pb_members').update({ status:'active' }).eq('id', id);
   if(error) return toast(error.message, 'error');
@@ -5117,12 +5159,14 @@ function pageMemberProfile(){
         <div class="desc">${g?.name||'—'} · ID ${m.national_id} · ${m.phone||''}</div>
       </div>
       <div class="actions">
-        ${(state.staff.role==='admin'||can('approve_group')) && m.status==='inactive' ? `<button class="btn btn-primary" onclick="activateMemberAccount('${m.id}')">Activate member</button>` : ''}
+        ${canApproveClientExit() && !m.exited_at?`<button class="btn btn-outline" onclick="openMemberExit('${m.id}')">Review and approve exit</button>`:''}
+        ${(state.staff.role==='admin'||can('approve_group')) && !m.exited_at && m.status==='inactive' ? `<button class="btn btn-primary" onclick="activateMemberAccount('${m.id}')">Activate member</button>` : ''}
         ${(state.staff.role==='admin'||can('approve_group')) && m.status==='active' && totalSv > 0 ? `<button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="openSavingsRefundAndClose('${m.id}')">Refund savings and close</button>` : ''}
         <button class="btn btn-outline" onclick="openMemberEdit(state.data.members.find(x=>x.id==='${m.id}'))">Edit details</button>
       </div>
     </div>
 
+    ${m.exited_at?`<div class="notice notice-info"><b>Exited client · Historical record</b> · ${fmtDate(m.exited_at)}<br>${statementHtml(m.exit_reason||'')}<br>Approved by: ${statementHtml(state.data.staff.find(s=>String(s.id)===String(m.exited_by_staff_id))?.full_name||m.exited_by_staff_id||'Recorded manager')}</div>`:''}
     <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
       <div class="kpi k-success"><div class="l">Total savings</div><div class="v">${KES(totalSv)}</div><div class="d">${memberEligible(m.id)?'<span class="badge b-green">Eligible</span>':'<span class="badge b-grey">Below threshold</span>'}${sv.filter(s=>s.status==='pending').length>0?`<span class="badge b-yellow" style="margin-left:4px">${sv.filter(s=>s.status==='pending').length} pending</span>`:''}</div></div>
       <div class="kpi k-primary"><div class="l">Available loan deposits</div><div class="v">${availableLoanDeposits===null?'—':KES(availableLoanDeposits)}</div><div class="d">${availableLoanDeposits===null?'Balance temporarily unavailable':'Includes product deposits reserved for purchases'}</div></div>
