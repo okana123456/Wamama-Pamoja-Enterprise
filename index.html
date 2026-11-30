@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261130-client-deletion';
+const APP_RELEASE='20261130-client-activity-review';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -1814,6 +1814,7 @@ async function signOut(){
 async function resetAccountData(){
   state._accountEpoch++;
   state._memberMatchResolutions=[];
+  state._memberActivityOpen=false;state._memberActivityFilters={};state._memberActivitySelection=new Set();state._memberActivityPage=0;
   state._goldPackageNoticeDismissed=false;
   state._meet=null; // a meeting draft never carries over to another account
   state._dataTablesLoading=null;state._dataTableErrors=null;
@@ -4390,7 +4391,187 @@ function openGroupForm(g=null){
  * PAGE: MEMBERS
  * ===================================================================== */
 let _memberPageIndexes=null;
+
+function memberRelationshipLabel(member){
+  if(member.exited_at) return 'Exited / inactive';
+  if(member.status==='pending') return 'Pending registration';
+  if(member.status==='inactive') return 'Deactivated — exit not confirmed';
+  return 'Active';
+}
+function buildMemberActivityRows(asOf=todayISO()){
+  return withFinancialReadIndex(()=>buildMemberActivityRowsIndexed(asOf));
+}
+function buildMemberActivityRowsIndexed(asOf){
+  const groups=new Map(state.data.groups.map(g=>[String(g.id),g]));
+  const staff=new Map(state.data.staff.map(s=>[String(s.id),s]));
+  const all=canViewAllPortfolio()||can('approve_group')||isSupervisorScoped();
+  const rows=new Map();
+  const day=value=>value?String(value).slice(0,10):null;
+  const last=(row,key,date)=>{if(date && date<=asOf && (!row[key]||date>row[key]))row[key]=date;};
+  for(const m of state.data.members){
+    const group=groups.get(String(m.group_id));
+    if(!all && String(group?.officer_id)!==String(state.staff?.id) && String(m.officer_id)!==String(state.staff?.id))continue;
+    const officerId=group?.officer_id||m.officer_id||'';
+    rows.set(String(m.id),{id:String(m.id),name:m.full_name,member:m,group:group?.name||'—',groupId:String(m.group_id||''),
+      officer:staff.get(String(officerId))?.full_name||'—',officerId:String(officerId),relationship:memberRelationshipLabel(m),
+      registered:day(m.registered_on)||(m.created_at?kenyaDateISO(new Date(m.created_at)):null),
+      lastSaving:null,lastRepayment:null,lastLoanCleared:null,lastFinancialActivity:null,
+      savings:0,deposits:0,outstanding:0,overpaid:0,loanCount:0,blockingLoans:0,runningLoans:0,pending:0,historyCount:0});
+  }
+  const paymentsByLoan=new Map();
+  for(const saving of state.data.savings){
+    const row=rows.get(String(saving.member_id));if(!row)continue;row.historyCount++;
+    const date=WamamaFinance.paymentDate(saving);
+    if(countsInBalance(saving)){
+      row.savings+=Number(saving.amount||0);
+      if(date && date<=asOf){if(Number(saving.amount)>0)last(row,'lastSaving',date);last(row,'lastFinancialActivity',date);}
+      if(date>asOf)row.pending++;
+    }else if(saving.status==='pending')row.pending++;
+  }
+  for(const repayment of state.data.repayments){
+    const row=rows.get(String(repayment.member_id));if(!row)continue;row.historyCount++;
+    const date=WamamaFinance.paymentDate(repayment);
+    const notes=String(repayment.notes||'');
+    const internal=/^(Scheduled prepayment release:|Auto-deducted)/i.test(notes);
+    // Held original receipts represent cash even though their storage status is rejected.
+    const cash=!repayment.voided_at && !internal && Number(repayment.amount)>0 && (countsInBalance(repayment)||isHeldPrepaymentSource(repayment));
+    if(cash){last(row,'lastRepayment',date);last(row,'lastFinancialActivity',date);}
+    if(!repayment.voided_at && (repayment.status==='pending'||(countsInBalance(repayment)&&date>asOf)))row.pending++;
+    if(countsInBalance(repayment)&&date && date<=asOf){
+      const key=String(repayment.loan_id);if(!paymentsByLoan.has(key))paymentsByLoan.set(key,[]);
+      paymentsByLoan.get(key).push({date,amount:Number(repayment.amount||0),memberId:row.id});
+    }
+  }
+  for(const dep of state.data.excessPayments||[]){
+    const row=rows.get(String(dep.member_id));if(!row)continue;row.historyCount++;
+    if(dep.status==='pending')row.deposits+=Math.max(0,Number(dep.excess_amount||0)-Number(dep.released_amount||0));
+    if(['pending','applied_to_loan','refunded','transferred_to_savings'].includes(String(dep.status||'')))last(row,'lastFinancialActivity',day(dep.payment_date));
+  }
+  for(const order of state.data.orders){
+    const row=rows.get(String(order.member_id));if(!row)continue;row.historyCount++;
+    if(!['completed','cancelled','rejected','issued','delivered','fulfilled'].includes(String(order.status||'').toLowerCase()))row.pending++;
+    if(!['cancelled','rejected'].includes(String(order.status||'').toLowerCase()))last(row,'lastFinancialActivity',day(order.ordered_on)||(order.created_at?kenyaDateISO(new Date(order.created_at)):null));
+  }
+  for(const loan of state.data.loans){
+    const row=rows.get(String(loan.member_id));if(!row)continue;row.historyCount++;
+    const status=String(loan.status||'').toLowerCase();
+    if(['cancelled','rejected','voided','removed','returned'].includes(status))continue;
+    row.loanCount++;if(status==='active')row.runningLoans++;
+    last(row,'lastFinancialActivity',day(loan.start_date));
+    const payments=(paymentsByLoan.get(String(loan.id))||[]).filter(p=>p.memberId===row.id).sort((a,b)=>a.date.localeCompare(b.date));
+    const paid=Math.round(payments.reduce((sum,p)=>sum+p.amount,0)*100)/100,total=Number(loan.total_payable);
+    const invalid=loan.total_payable==null||!Number.isFinite(total)||total<0;
+    row.outstanding+=Math.max(0,total-paid)||0;row.overpaid+=Math.max(0,paid-total)||0;
+    if(invalid||!['active','completed'].includes(status)||paid+0.005<total)row.blockingLoans++;
+    if(!invalid && total>0 && paid+0.005>=total){
+      // Derived from current approved entries and current terms, not a historical status-change timestamp.
+      const byDay=new Map();for(const payment of payments)byDay.set(payment.date,(byDay.get(payment.date)||0)+payment.amount);
+      let cumulative=0,cleared=null;
+      for(const [date,amount]of byDay){cumulative=Math.round((cumulative+amount)*100)/100;if(cumulative+0.005>=total){if(!cleared)cleared=date;}else cleared=null;}
+      last(row,'lastLoanCleared',cleared);
+    }
+  }
+  for(const row of rows.values()){
+    row.savings=Math.round(row.savings*100)/100;row.deposits=Math.round(row.deposits*100)/100;row.outstanding=Math.round(row.outstanding*100)/100;
+    row.financiallyClear=row.blockingLoans===0&&Math.abs(row.savings)<0.005&&row.deposits<0.005&&row.pending===0&&row.overpaid<0.005&&['active','inactive'].includes(row.member.status);
+    const anchor=row.lastFinancialActivity||row.registered;
+    row.daysWithoutActivity=anchor?Math.floor((Date.parse(asOf+'T00:00:00Z')-Date.parse(anchor+'T00:00:00Z'))/86400000):null;
+    row.ageDays=row.registered?Math.floor((Date.parse(asOf+'T00:00:00Z')-Date.parse(row.registered+'T00:00:00Z'))/86400000):null;
+  }
+  return [...rows.values()];
+}
+function memberActivityFilteredRows(rows,filters=state._memberActivityFilters||{}){
+  const query=String(filters.search||'').toLowerCase();
+  return rows.filter(r=>{
+    if(query && ![r.name,r.member.national_id,r.member.phone].some(v=>String(v||'').toLowerCase().includes(query)))return false;
+    if(filters.group && r.groupId!==filters.group)return false;
+    if(filters.officer && r.officerId!==filters.officer)return false;
+    if(filters.registeredBefore && (!r.registered||r.registered>filters.registeredBefore))return false;
+    if(filters.savingBefore && r.lastSaving && r.lastSaving>filters.savingBefore)return false;
+    if(filters.repaymentBefore && r.lastRepayment && r.lastRepayment>filters.repaymentBefore)return false;
+    if(filters.clearedBefore && (!r.lastLoanCleared||r.lastLoanCleared>filters.clearedBefore))return false;
+    if(filters.days && (r.daysWithoutActivity==null || r.daysWithoutActivity<Number(filters.days) || r.ageDays==null || r.ageDays<Number(filters.days)))return false;
+    switch(filters.view){
+      case 'settled':return r.loanCount>0&&r.blockingLoans===0;
+      case 'clear':return r.financiallyClear;
+      case 'never':return r.historyCount===0;
+      case 'exited':return !!r.member.exited_at;
+      case 'legacy':return r.member.status==='inactive'&&!r.member.exited_at;
+      case 'review':return !r.member.exited_at&&r.financiallyClear&&r.ageDays>=90&&r.daysWithoutActivity>=90;
+      default:return true;
+    }
+  });
+}
+function memberActivityReady(){
+  if(!canApproveClientExit()){toast('Client activity and exit review is available to administrators and the CEO.','warn');return false;}
+  if(!financialFiguresReady())return false;
+  if(['pb_excess_payments','pb_orders'].some(t=>state._dataTablesLoading?.has(t)||state._dataTableErrors?.has(t))){
+    $('page').innerHTML='<div class="card card-pad">Checking the latest loan, savings, deposit and order records…</div>';return false;
+  }
+  return true;
+}
+function setMemberActivityFilter(key,value){
+  state._memberActivityFilters={...(state._memberActivityFilters||{}),[key]:value};
+  state._memberActivityPage=0;state._memberActivitySelection=new Set();pageMemberActivityReview();
+}
+function toggleMemberActivitySelection(id,checked){
+  state._memberActivitySelection=state._memberActivitySelection||new Set();
+  if(checked)state._memberActivitySelection.add(String(id));else state._memberActivitySelection.delete(String(id));
+  pageMemberActivityReview();
+}
+function pageMemberActivityReview(){
+  if(!memberActivityReady())return;
+  const all=buildMemberActivityRows(),f=state._memberActivityFilters||{},rows=memberActivityFilteredRows(all,f).sort((a,b)=>(a.lastFinancialActivity||a.registered||'9999').localeCompare(b.lastFinancialActivity||b.registered||'9999'));
+  const selected=state._memberActivitySelection||new Set();
+  const chosen=all.filter(r=>selected.has(r.id));
+  const deletable=chosen.filter(r=>r.member.exited_at&&r.financiallyClear).length;
+  const pageSize=25,page=Math.min(state._memberActivityPage||0,Math.max(0,Math.ceil(rows.length/pageSize)-1));
+  state._memberActivityPage=page;
+  const option=(value,label,current)=>`<option value="${value}" ${current===value?'selected':''}>${label}</option>`;
+  const groups=[...new Map(all.map(r=>[r.groupId,r.group])).entries()].filter(([id])=>id).sort((a,b)=>a[1].localeCompare(b[1]));
+  const officers=[...new Map(all.map(r=>[r.officerId,r.officer])).entries()].filter(([id])=>id).sort((a,b)=>a[1].localeCompare(b[1]));
+  const before=(key,label)=>`<div class="field"><label>${label}</label><input type="date" value="${statementHtml(f[key]||'')}" onchange="setMemberActivityFilter('${key}',this.value)" /></div>`;
+  $('page').innerHTML=`<div class="page-head"><div><h1>Client Activity Review</h1><div class="desc">${rows.length} matching clients · 25 rows per page</div></div><div class="actions"><button class="btn btn-outline" onclick="state._memberActivityOpen=false;pageMembers()">Back to members</button><button class="btn btn-primary" onclick="exportMemberActivityReport()">Export Excel</button></div></div>
+    <div class="notice notice-info">A client remains active while saving, maintaining an account or participating in the business. Missing savings or repayments does not confirm exit. Only management-approved formal exits are classified as exited / inactive. Confirm group participation with the officer before approving an exit.</div>
+    <div class="toolbar"><input id="member-activity-search" class="input" placeholder="Search client, ID or phone" value="${statementHtml(f.search||'')}" />
+      <select onchange="setMemberActivityFilter('view',this.value)">${[['all','All client relationships'],['settled','Clients with all loans settled'],['clear','Financially clear for exit review'],['review','Review candidates: clear + 90 days without recorded activity'],['never','No transaction records'],['legacy','Deactivated: exit not confirmed'],['exited','Formally exited / inactive']].map(([v,l])=>option(v,l,f.view||'all')).join('')}</select>
+      <select onchange="setMemberActivityFilter('days',this.value)">${[['','Any activity period'],['30','No recorded financial activity for 30 days'],['60','No recorded financial activity for 60 days'],['90','No recorded financial activity for 90 days']].map(([v,l])=>option(v,l,f.days||'')).join('')}</select>
+      <select onchange="setMemberActivityFilter('group',this.value)">${option('','All groups',f.group||'')}${groups.map(([v,l])=>option(v,statementHtml(l),f.group)).join('')}</select>
+      <select onchange="setMemberActivityFilter('officer',this.value)">${option('','All officers',f.officer||'')}${officers.map(([v,l])=>option(v,statementHtml(l),f.officer)).join('')}</select>
+    </div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+    ${before('registeredBefore','Registered on or before')}${before('savingBefore','Last savings credit on/before, or none')}${before('repaymentBefore','Last actual repayment on/before, or none')}${before('clearedBefore','Calculated loan-cleared date on/before')}</div>
+    <p class="muted">Loan-cleared dates are calculated from current approved payments and current loan totals. They are not historical status-change dates. Internal deposit allocations do not count as new client repayments. Group attendance is not inferred from financial inactivity.</p>
+    <div class="toolbar"><button class="btn btn-outline" onclick="state._memberActivityFilters={};state._memberActivitySelection=new Set();state._memberActivityPage=0;pageMemberActivityReview()">Clear filters</button>
+      ${canApproveClientExit()?`<button class="btn btn-outline" ${chosen.length?'':'disabled'} onclick="reviewSelectedMemberActivity()">Review selected (${chosen.length})</button><span class="muted">${deletable} selected formal exits appear financially clear · Estimated retained total after their deletion: ${state.data.members.length-deletable}. Each deletion requires a fresh check and confirmation.</span>`:''}</div>
+    <div class="table-wrap"><table class="tbl"><thead><tr>${canApproveClientExit()?'<th>Select for review</th>':''}<th>Client</th><th>Group / officer</th><th>Relationship</th><th>Registered</th><th>Last savings credit</th><th>Last actual repayment</th><th>Calculated last loan-cleared date</th><th>Outstanding loans</th><th>Savings</th><th>Deposits</th><th>Exit review</th></tr></thead><tbody>
+    ${rows.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr>${canApproveClientExit()?`<td><input type="checkbox" ${selected.has(r.id)?'checked':''} onchange="toggleMemberActivitySelection('${r.id}',this.checked)" /></td>`:''}<td style="position:sticky;left:0;background:var(--surface,#fff)"><button class="btn btn-ghost" onclick="go('memberProfile',{memberId:'${r.id}'})">${statementHtml(r.name)}</button></td><td>${statementHtml(r.group)}<br><small>${statementHtml(r.officer)}</small></td><td>${statementHtml(r.relationship)}</td><td>${r.registered?fmtDate(r.registered):'Not recorded'}</td><td>${r.lastSaving?fmtDate(r.lastSaving):'None recorded'}</td><td>${r.lastRepayment?fmtDate(r.lastRepayment):'None recorded'}</td><td>${r.lastLoanCleared?fmtDate(r.lastLoanCleared):'—'}</td><td>${KES(r.outstanding)}<br><small>${r.blockingLoans} loans needing resolution</small></td><td>${KES(r.savings)}</td><td>${KES(r.deposits)}</td><td>${r.financiallyClear?'Financially clear; confirm relationship':'Resolve balances / pending records'}${canApproveClientExit()?`<br><button class="btn btn-sm btn-outline" onclick="${r.member.exited_at?'openPermanentMemberDeletion':'openMemberExit'}('${r.id}')">${r.member.exited_at?'Review deletion':'Review exit'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="12">No clients match these filters.</td></tr>'}</tbody></table></div>
+    <div class="toolbar"><button class="btn btn-outline" ${page===0?'disabled':''} onclick="state._memberActivityPage--;pageMemberActivityReview()">Previous</button><span>Page ${page+1} of ${Math.max(1,Math.ceil(rows.length/pageSize))} · ${rows.length} clients</span><button class="btn btn-outline" ${(page+1)*pageSize>=rows.length?'disabled':''} onclick="state._memberActivityPage++;pageMemberActivityReview()">Next</button></div>`;
+  $('member-activity-search').addEventListener('input',e=>{
+    const start=e.target.selectionStart,end=e.target.selectionEnd,epoch=state._accountEpoch;
+    state._memberActivityFilters={...(state._memberActivityFilters||{}),search:e.target.value};state._memberActivityPage=0;state._memberActivitySelection=new Set();
+    clearTimeout(state._memberActivitySearchTimer);
+    state._memberActivitySearchTimer=setTimeout(()=>{
+      if(epoch!==state._accountEpoch || !state._memberActivityOpen)return;
+      pageMemberActivityReview();const input=$('member-activity-search');input?.focus();input?.setSelectionRange(start,end);
+    },160);
+  });
+}
+function reviewSelectedMemberActivity(){
+  if(!canApproveClientExit()||!memberActivityReady())return;
+  const chosen=buildMemberActivityRows().filter(r=>state._memberActivitySelection?.has(r.id));
+  modal({title:'Review selected client relationships',body:`<p>Confirm each client's actual relationship with the officer. Selection does not approve exit or deletion.</p><div style="max-height:360px;overflow:auto">${chosen.map(r=>`<p><b>${statementHtml(r.name)}</b> · ${statementHtml(r.relationship)} · ${r.financiallyClear?'Financially clear':'Balances need resolution'} <button class="btn btn-sm btn-outline" onclick="${r.member.exited_at?'openPermanentMemberDeletion':'openMemberExit'}('${r.id}')">${r.member.exited_at?'Review deletion':'Review exit'}</button></p>`).join('')}</div>`,actions:[{label:'Back',onClick:closeModal}]});
+}
+function exportMemberActivityReport(){
+  if(!memberActivityReady())return;
+  const rows=memberActivityFilteredRows(buildMemberActivityRows()).map(r=>({'Client':r.name,'ID number':r.member.national_id||'','Phone':r.member.phone||'','Group':r.group,'Current officer':r.officer,'Relationship':r.relationship,'Registered':r.registered||'','Last savings credit':r.lastSaving||'','Last actual repayment':r.lastRepayment||'','Calculated last loan-cleared date':r.lastLoanCleared||'','Days without recorded financial activity':r.daysWithoutActivity??'','Outstanding loan balance':r.outstanding,'Savings balance':r.savings,'Remaining deposits':r.deposits,'Loans requiring resolution':r.blockingLoans,'Pending records':r.pending,'Financially clear for review':r.financiallyClear?'Yes':'No','Formal exit date':r.member.exited_at||''}));
+  if(!rows.length)return toast('No clients match the selected filters.','warn');
+  const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(rows),'Client Activity Review');
+  XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet([{'Note':'Financial inactivity does not confirm exit. Management must confirm the client relationship. Loan-cleared dates are calculated from current records, not historical status-change timestamps.'}]),'Read Me');
+  XLSX.writeFile(book,'Wamama_client_activity_review_'+todayISO()+'.xlsx');
+}
+
 function pageMembers(){
+  if(state._memberActivityOpen)return pageMemberActivityReview();
   const ctx = state.viewCtx || {};
   const filterGroup  = ctx.groupId || '';
   const filterStatus = ctx.memberStatus || 'current';
@@ -4466,7 +4647,7 @@ function pageMembers(){
           ${pendingCount > 0 ? `<span class="badge b-yellow" style="margin-left:8px">⏳ ${pendingCount} pending approval</span>` : ''}
         </div>
       </div>
-      <div class="actions"><button class="btn btn-primary" onclick="openMemberWizard()">Register member</button></div>
+      <div class="actions">${canApproveClientExit()?`<button class="btn btn-outline" onclick="state._memberActivityOpen=true;pageMemberActivityReview()">Client Activity Review</button>`:''}<button class="btn btn-primary" onclick="openMemberWizard()">Register member</button></div>
     </div>
     <div class="toolbar">
       <div class="search-box grow">
@@ -4479,11 +4660,11 @@ function pageMembers(){
       </select>
       <select id="mem-status" style="max-width:160px">
         <option value="current" ${filterStatus==='current'?'selected':''}>Current records</option>
-        <option value="exited" ${filterStatus==='exited'?'selected':''}>Exited clients / History</option>
+        <option value="exited" ${filterStatus==='exited'?'selected':''}>Exited / inactive clients — History</option>
         <option value="all" ${filterStatus==='all'?'selected':''}>All retained records</option>
         <option value="active" ${filterStatus==='active'?'selected':''}>Active only</option>
         <option value="pending" ${filterStatus==='pending'?'selected':''}>Pending approval</option>
-        <option value="inactive" ${filterStatus==='inactive'?'selected':''}>Inactive</option>
+        <option value="inactive" ${filterStatus==='inactive'?'selected':''}>Deactivated — exit not confirmed</option>
       </select>
       <button class="btn ${state._memberDuplicatesOnly?'btn-primary':'btn-outline'}" onclick="toggleMemberDuplicatesOnly()">Duplicates only (${duplicateCount})</button>
       ${canManageMemberDuplicates() && removableDuplicateCount ? `<button class="btn btn-outline" onclick="removeEmptyDuplicateMembers()">Remove empty duplicates (${removableDuplicateCount})</button>` : ''}
@@ -4503,10 +4684,10 @@ function pageMembers(){
             const safeDup = isSafeDuplicateFast(m);
             const isPending  = m.status === 'pending';
             const isInactive = m.status === 'inactive';
-            const statusBadge = m.exited_at ? `<span class="badge b-grey">Exited · History</span>` : isPending
+            const statusBadge = m.exited_at ? `<span class="badge b-grey">Exited / inactive · History</span>` : isPending
               ? `<span class="badge b-yellow">⏳ Pending</span>`
               : isInactive
-                ? `<span class="badge b-grey">Inactive</span>`
+                ? `<span class="badge b-grey">Deactivated — review exit status</span>`
                 : sv >= Number(state.settings?.savings_threshold||400)
                   ? `<span class="badge b-green">Active · Eligible</span>`
                   : `<span class="badge b-blue">Active</span>`;
@@ -4553,16 +4734,10 @@ function memberActions(ev, id){
     { label:'View profile', onClick: ()=>{ go('memberProfile', { memberId: id }); } },
     { label:'Edit details', onClick: ()=>openMemberEdit(m) },
     ...(canManageStatus && !m.exited_at && m?.status === 'inactive' ? [{ label:'Activate member', onClick: ()=>activateMemberAccount(id) }] : []),
-    ...(canManageStatus && !m.exited_at && m?.status === 'active' && savingsBalance > 0 ? [{ label:'Refund savings and close account', danger:true, onClick: ()=>openSavingsRefundAndClose(id) }] : []),
+    ...(canManageStatus && !m.exited_at && m?.status === 'active' && savingsBalance > 0 ? [{ label:'Refund savings', danger:true, onClick: ()=>openSavingsRefundAndClose(id) }] : []),
     ...(canApproveClientExit() && !m.exited_at ? [{label:'Review and approve exit',onClick:()=>openMemberExit(id)}] : []),
     ...(canApproveClientExit() && m.exited_at ? [{label:'Permanently delete exited client',danger:true,onClick:()=>openPermanentMemberDeletion(id)}] : []),
     ...(canRemoveDuplicate ? [{ label:'Delete empty duplicate', danger:true, onClick: ()=>deleteEmptyDuplicateMember(id) }] : []),
-    'sep',
-    ...(canManageStatus && !m.exited_at ? [{ label:'Deactivate member', danger:true, onClick: ()=>confirmDialog(`Deactivate "${m.full_name}"? They will no longer appear in active member lists.`, async()=>{
-      const { error } = await sb.from('pb_members').update({ status:'inactive' }).eq('id',id);
-      if(error) return toast(error.message,'error');
-      m.status='inactive'; audit('deactivate','pb_members',id); render(); toast('Member deactivated','success');
-    }, { title:'Deactivate member', danger:true }) }] : [])
   ]);
 }
 function canApproveClientExit(){ return ['admin','ceo'].includes(currentStaffRole()); }
@@ -4724,12 +4899,12 @@ function openSavingsRefundAndClose(id){
   const balance = memberSavings(id);
   if(balance <= 0) return toast('This member has no savings balance to refund.', 'warn');
   modal({
-    title: 'Refund savings and close account',
+    title: 'Refund savings',
     body: `
       <div style="background:var(--danger-50);border:1px solid var(--danger);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px;font-size:13px">
         <b>${m.full_name}</b><br>
         Current savings balance: <b>${KES(balance)}</b><br>
-        This will record a savings refund and mark the member account as inactive.
+        This records the savings refund. It does not change the client relationship; a formal exit requires a separate review.
       </div>
       <div class="field">
         <label>Refund amount (KES)</label>
@@ -4746,11 +4921,11 @@ function openSavingsRefundAndClose(id){
     `,
     actions:[
       { label:'Cancel', cls:'btn-outline', onClick: closeModal },
-      { label:'Refund and close', cls:'btn-danger', onClick: async()=>{
+      { label:'Record refund', cls:'btn-danger', onClick: async()=>{
         if(!(await ensureFreshToken())) return;
         const amount = Number(document.getElementById('refund-amount')?.value)||0;
         const date = document.getElementById('refund-date')?.value || todayISO();
-        const notes = document.getElementById('refund-notes')?.value.trim() || 'Savings refund and member account closure';
+        const notes = document.getElementById('refund-notes')?.value.trim() || 'Savings refund';
         if(amount <= 0) return toast('Enter a valid refund amount.', 'error');
         if(amount > balance + 0.01) return toast(`Refund cannot exceed current savings balance of ${KES(balance)}.`, 'error');
         const refundRow = {
@@ -4765,14 +4940,11 @@ function openSavingsRefundAndClose(id){
         };
         const { data, error } = await sb.from('pb_savings').insert(refundRow).select().single();
         if(error) return toast(error.message, 'error');
-        const { error: memberError } = await sb.from('pb_members').update({ status:'inactive' }).eq('id', m.id);
-        if(memberError) return toast(memberError.message, 'error');
         state.data.savings.unshift(data);
-        m.status = 'inactive';
-        audit('refund_savings_close_member','pb_members',m.id,null,{ refund_amount: amount, refund_saving_id: data.id, notes });
+        audit('refund_savings','pb_members',m.id,null,{ refund_amount: amount, refund_saving_id: data.id, notes });
         closeModal();
         render();
-        toast('Savings refunded and member account closed.', 'success');
+        toast('Savings refund recorded. The client relationship is unchanged.', 'success');
       }}
     ]
   });
@@ -5275,7 +5447,7 @@ function pageMemberProfile(){
         ${canApproveClientExit() && m.exited_at?`<button class="btn btn-outline" onclick="openPermanentMemberDeletion('${m.id}')">Permanently delete exited client</button>`:''}
         ${canApproveClientExit() && !m.exited_at?`<button class="btn btn-outline" onclick="openMemberExit('${m.id}')">Review and approve exit</button>`:''}
         ${(state.staff.role==='admin'||can('approve_group')) && !m.exited_at && m.status==='inactive' ? `<button class="btn btn-primary" onclick="activateMemberAccount('${m.id}')">Activate member</button>` : ''}
-        ${(state.staff.role==='admin'||can('approve_group')) && m.status==='active' && totalSv > 0 ? `<button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="openSavingsRefundAndClose('${m.id}')">Refund savings and close</button>` : ''}
+        ${(state.staff.role==='admin'||can('approve_group')) && m.status==='active' && totalSv > 0 ? `<button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="openSavingsRefundAndClose('${m.id}')">Refund savings</button>` : ''}
         <button class="btn btn-outline" onclick="openMemberEdit(state.data.members.find(x=>x.id==='${m.id}'))">Edit details</button>
       </div>
     </div>
@@ -5312,7 +5484,7 @@ function pageMemberProfile(){
                 ['Occupation', m.occupation||'—'],
                 ['Employer', m.employer||'—'],
                 ['Income estimate', m.income_estimate ? KES(m.income_estimate) : '—'],
-                ['Status', `<span class="badge ${m.status==='active'?'b-green':'b-grey'}">${m.status}</span>`],
+                ['Relationship', `<span class="badge ${m.status==='active'?'b-green':'b-grey'}">${statementHtml(memberRelationshipLabel(m))}</span>`],
               ].map(([l,v])=>`<tr><td style="padding:5px 0;color:var(--text-muted);width:44%">${l}</td><td style="padding:5px 0;font-weight:500">${v}</td></tr>`).join('')}
             </table>
           </div>
@@ -13490,10 +13662,10 @@ function indexedFinancialAction(fn){
  .map(indexedFinancialAction);
 [approveSavingsBatch,approveRepaymentBatch]=[approveSavingsBatch,approveRepaymentBatch].map(exclusiveApproval);
 [downloadCollectionSheet,downloadInventoryTemplate,exportAccountingReport,exportArrearsCollectionSheet,
- exportCollectionCompliance,exportInventory,exportProductSalesReport,exportRecruitmentReport,exportRepaymentsFiltered,exportReport,
+ exportCollectionCompliance,exportInventory,exportProductSalesReport,exportRecruitmentReport,exportMemberActivityReport,exportRepaymentsFiltered,exportReport,
  exportSavingsFiltered,exportSoldItemsExcel,importInventory]
  = [downloadCollectionSheet,downloadInventoryTemplate,exportAccountingReport,exportArrearsCollectionSheet,
- exportCollectionCompliance,exportInventory,exportProductSalesReport,exportRecruitmentReport,exportRepaymentsFiltered,exportReport,
+ exportCollectionCompliance,exportInventory,exportProductSalesReport,exportRecruitmentReport,exportMemberActivityReport,exportRepaymentsFiltered,exportReport,
  exportSavingsFiltered,exportSoldItemsExcel,importInventory].map(fn=>deferredExportAction(fn,'excel'));
 [downloadCollectionFieldSheetPdf,downloadWamamaRepaymentStatementPdf,downloadWamamaSavingsStatementPdf]
  = [downloadCollectionFieldSheetPdf,downloadWamamaRepaymentStatementPdf,downloadWamamaSavingsStatementPdf]

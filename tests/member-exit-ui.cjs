@@ -24,6 +24,6 @@ assert.equal(run('state.data.members[0].status'),'inactive');
 assert.equal(run('state.data.members[0].exited_at'),'2026-11-29T10:00:00Z');
 run("state.staff.role='loan_officer';globalThis.priorRequests=requests.length");
 await run("openMemberExit('client')");assert.equal(run('requests.length'),run('priorRequests'));
-assert.match(html,/Exited clients \/ History/);
+assert.match(html,/Exited \/ inactive clients/);
 console.log('PASS: exit preview, blocking checks, escaped text, server approval recheck, history retained and restricted approval.');
 })().catch(e=>{console.error(e);process.exit(1)});
