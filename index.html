@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261130-client-activity-review';
+const APP_RELEASE='20261130-member-bulk-selection';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -4519,6 +4519,12 @@ function toggleMemberActivitySelection(id,checked){
   if(checked)state._memberActivitySelection.add(String(id));else state._memberActivitySelection.delete(String(id));
   pageMemberActivityReview();
 }
+function selectAllMemberActivityMatches(){
+  if(!canApproveClientExit()||!memberActivityReady())return;
+  state._memberActivitySelection=new Set(memberActivityFilteredRows(buildMemberActivityRows()).map(row=>row.id));
+  pageMemberActivityReview();
+}
+function clearMemberActivitySelection(){state._memberActivitySelection=new Set();pageMemberActivityReview();}
 function pageMemberActivityReview(){
   if(!memberActivityReady())return;
   const all=buildMemberActivityRows(),f=state._memberActivityFilters||{},rows=memberActivityFilteredRows(all,f).sort((a,b)=>(a.lastFinancialActivity||a.registered||'9999').localeCompare(b.lastFinancialActivity||b.registered||'9999'));
@@ -4542,7 +4548,7 @@ function pageMemberActivityReview(){
     ${before('registeredBefore','Registered on or before')}${before('savingBefore','Last savings credit on/before, or none')}${before('repaymentBefore','Last actual repayment on/before, or none')}${before('clearedBefore','Calculated loan-cleared date on/before')}</div>
     <p class="muted">Loan-cleared dates are calculated from current approved payments and current loan totals. They are not historical status-change dates. Internal deposit allocations do not count as new client repayments. Group attendance is not inferred from financial inactivity.</p>
     <div class="toolbar"><button class="btn btn-outline" onclick="state._memberActivityFilters={};state._memberActivitySelection=new Set();state._memberActivityPage=0;pageMemberActivityReview()">Clear filters</button>
-      ${canApproveClientExit()?`<button class="btn btn-outline" ${chosen.length?'':'disabled'} onclick="reviewSelectedMemberActivity()">Review selected (${chosen.length})</button><span class="muted">${deletable} selected formal exits appear financially clear · Estimated retained total after their deletion: ${state.data.members.length-deletable}. Each deletion requires a fresh check and confirmation.</span>`:''}</div>
+      ${canApproveClientExit()?`<button class="btn btn-outline" ${rows.length?'':'disabled'} onclick="selectAllMemberActivityMatches()">Select all filtered (${rows.length})</button><button class="btn btn-outline" ${chosen.length?'':'disabled'} onclick="clearMemberActivitySelection()">Clear selection</button><button class="btn btn-outline" ${chosen.length?'':'disabled'} onclick="reviewSelectedMemberActivity()">Review selected (${chosen.length})</button><button class="btn btn-danger" ${chosen.length?'':'disabled'} onclick="openBulkMemberDeletion()">Delete selected</button><span class="muted">${deletable} selected formal exits appear financially clear · Estimated retained total after their deletion: ${state.data.members.length-deletable}. Select all covers every filtered page. Deletion requires a fresh check and final confirmation.</span>`:''}</div>
     <div class="table-wrap"><table class="tbl"><thead><tr>${canApproveClientExit()?'<th>Select for review</th>':''}<th>Client</th><th>Group / officer</th><th>Relationship</th><th>Registered</th><th>Last savings credit</th><th>Last actual repayment</th><th>Calculated last loan-cleared date</th><th>Outstanding loans</th><th>Savings</th><th>Deposits</th><th>Exit review</th></tr></thead><tbody>
     ${rows.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr>${canApproveClientExit()?`<td><input type="checkbox" ${selected.has(r.id)?'checked':''} onchange="toggleMemberActivitySelection('${r.id}',this.checked)" /></td>`:''}<td style="position:sticky;left:0;background:var(--surface,#fff)"><button class="btn btn-ghost" onclick="go('memberProfile',{memberId:'${r.id}'})">${statementHtml(r.name)}</button></td><td>${statementHtml(r.group)}<br><small>${statementHtml(r.officer)}</small></td><td>${statementHtml(r.relationship)}</td><td>${r.registered?fmtDate(r.registered):'Not recorded'}</td><td>${r.lastSaving?fmtDate(r.lastSaving):'None recorded'}</td><td>${r.lastRepayment?fmtDate(r.lastRepayment):'None recorded'}</td><td>${r.lastLoanCleared?fmtDate(r.lastLoanCleared):'—'}</td><td>${KES(r.outstanding)}<br><small>${r.blockingLoans} loans needing resolution</small></td><td>${KES(r.savings)}</td><td>${KES(r.deposits)}</td><td>${r.financiallyClear?'Financially clear; confirm relationship':'Resolve balances / pending records'}${canApproveClientExit()?`<br><button class="btn btn-sm btn-outline" onclick="${r.member.exited_at?'openPermanentMemberDeletion':'openMemberExit'}('${r.id}')">${r.member.exited_at?'Review deletion':'Review exit'}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="12">No clients match these filters.</td></tr>'}</tbody></table></div>
     <div class="toolbar"><button class="btn btn-outline" ${page===0?'disabled':''} onclick="state._memberActivityPage--;pageMemberActivityReview()">Previous</button><span>Page ${page+1} of ${Math.max(1,Math.ceil(rows.length/pageSize))} · ${rows.length} clients</span><button class="btn btn-outline" ${(page+1)*pageSize>=rows.length?'disabled':''} onclick="state._memberActivityPage++;pageMemberActivityReview()">Next</button></div>`;
@@ -4788,6 +4794,108 @@ async function syncMemberDeletionFeed(){
   }
   return false;
 }
+
+async function refreshAfterMemberDeletions(reviews,epoch,staffId){
+  if(epoch!==state._accountEpoch||staffId!==state.staff?.id)return false;
+  const receipts=reviews.map(review=>({deleted_ids:Object.fromEntries(Object.entries(review.export_data||{}).filter(([table])=>table.startsWith('public.')).map(([table,rows])=>[table,rows.filter(row=>row.id).map(row=>String(row.id))]))}));
+  // Invalidate reads started before the deletion so old totals cannot be restored.
+  const cleanupEpoch=++state._accountEpoch;
+  state._portfolioDataVerified=false;state._financialSnapshot=null;state._financialSnapshotAvailable=false;
+  financialRefreshPromise=null;financialRefreshEpoch=-1;
+  if(financialRefreshTimer){clearTimeout(financialRefreshTimer);financialRefreshTimer=null;}
+  pendingFinancialLoanIds.clear();pendingFullFinancialRefresh=false;
+  cashSnapshots.clear();cashSnapshotRequests.clear();bookActivitySnapshots.clear();bookActivityErrors.clear();bookActivityRequests.clear();
+  await applyMemberDeletionIds(receipts,cleanupEpoch);
+  if(cleanupEpoch!==state._accountEpoch||staffId!==state.staff?.id)return false;
+  state.view='members';state.viewCtx={memberStatus:'exited'};state._membersPage=0;
+  await smartLoadAll();
+  if(cleanupEpoch!==state._accountEpoch||staffId!==state.staff?.id)return false;
+  render();return state._portfolioDataVerified===true;
+}
+function downloadBulkMemberDeletionData(data,suffix){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=`Wamama_client_deletion_${suffix}_${todayISO()}.json`;
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+async function openBulkMemberDeletion(){
+  if(!canApproveClientExit()||!memberActivityReady())return;
+  const epoch=state._accountEpoch,staffId=state.staff?.id;
+  const current=()=>epoch===state._accountEpoch&&staffId===state.staff?.id;
+  if(!(await ensureFreshToken())||!current())return;
+  const selected=buildMemberActivityRows().filter(row=>state._memberActivitySelection?.has(row.id));
+  if(!selected.length)return toast('Select clients for deletion first.','warn');
+  const possible=selected.filter(row=>row.member.exited_at&&row.financiallyClear);
+  const skipped=selected.filter(row=>!row.member.exited_at||!row.financiallyClear).map(row=>({member_id:row.id,client:row.name,reason:!row.member.exited_at?'Formal exit has not been approved':'Unresolved balances or pending records'}));
+  if(!possible.length)return modal({title:'No selected clients can be deleted',body:`<p>${selected.length} selected. Only financially settled clients with an approved formal exit can be deleted.</p><p>Use <b>Review selected</b> to review and approve genuine exits first. Activity filters do not approve an exit.</p>`,actions:[{label:'Back',onClick:closeModal}]});
+  let cancelled=false;
+  modal({title:'Checking selected clients',body:`<p id="bulk-delete-progress">Checking 0 of ${possible.length} possible deletions…</p><p>No client is deleted during this check.</p>`,actions:[{label:'Cancel check',onClick:()=>{cancelled=true;closeModal();}}]});
+  const plan=[];
+  for(const row of possible){
+    if(cancelled||!current())return;
+    try{
+      const {data,error}=await sb.rpc('pb_permanently_delete_exited_member',{p_member_id:row.id,p_delete:false});
+      if(cancelled||!current())return;
+      if(error)skipped.push({member_id:row.id,client:row.name,reason:error.message});
+      else if(!data?.eligible)skipped.push({member_id:row.id,client:row.name,reason:(data?.blockers||['Financial checks did not pass']).join(' ')});
+      else plan.push({member_id:row.id,request_id:crypto.randomUUID(),review:data});
+    }catch(error){
+      if(cancelled||!current())return;
+      return modal({title:'Deletion check interrupted',body:`<p>No clients have been deleted. ${statementHtml(error.message||'The connection failed.')} Refresh and retry the review.</p>`,actions:[{label:'Back',onClick:closeModal}]});
+    }
+    const progress=$('bulk-delete-progress');if(progress)progress.textContent=`Checked ${plan.length+skipped.length-(selected.length-possible.length)} of ${possible.length} possible deletions…`;
+  }
+  if(!current())return;
+  if(!plan.length)return modal({title:'No selected clients passed deletion checks',body:`<p>No records were deleted.</p>${skipped.slice(0,25).map(row=>`<p><b>${statementHtml(row.client)}</b>: ${statementHtml(row.reason)}</p>`).join('')}`,actions:[{label:'Back',onClick:closeModal}]});
+  let exported=false,submitting=false;
+  const confirmation=`DELETE ${plan.length}`;
+  const exportedPlan={exported_at:new Date().toISOString(),selected_count:selected.length,eligible_count:plan.length,skipped,clients:plan};
+  modal({title:'Confirm selected client deletions',body:`
+    <p><b>${selected.length} selected · ${plan.length} eligible for deletion · ${skipped.length} skipped</b></p>
+    <div class="notice notice-warn">This permanently removes the listed clients and their linked live transaction records. Historical reports may change. The app cannot undo deletion. Existing exports and separate technical backups are not erased.</div>
+    <p>Each client is checked and deleted separately. If a client fails, processing stops; earlier successful deletions remain completed.</p>
+    <div style="max-height:220px;overflow:auto">${plan.map(item=>`<div>${statementHtml(item.review.client_name)}</div>`).join('')}</div>
+    <p>Estimated retained members after deleting these ${plan.length} clients: <b>${state.data.members.length-plan.length}</b>.</p>
+    ${skipped.length?`<details><summary>${skipped.length} skipped clients — not included in deletion</summary>${skipped.slice(0,25).map(row=>`<p>${statementHtml(row.client)}: ${statementHtml(row.reason)}</p>`).join('')}${skipped.length>25?'<p>The downloaded review includes the full skipped list.</p>':''}</details>`:''}
+    <p>Download and keep the records before continuing.</p>
+    <label><input id="bulk-delete-export-check" type="checkbox"> I have saved the records I need and confirm the listed clients formally exited.</label>
+    <div class="field"><label>Type ${confirmation} to confirm the exact number</label><input id="bulk-delete-confirm" autocomplete="off" /></div>
+  `,actions:[{label:'Cancel',onClick:closeModal},{label:'Download all client records',cls:'btn-outline',onClick:()=>{
+    if(!current())return;try{downloadBulkMemberDeletionData(exportedPlan,'records');exported=true;}catch(error){toast('Export failed. '+error.message,'error');}
+  }},{label:`Delete ${plan.length} clients permanently`,cls:'btn-danger',onClick:async()=>{
+    if(submitting||!current())return;
+    if(!exported||!$('bulk-delete-export-check')?.checked||$('bulk-delete-confirm')?.value?.trim()!==confirmation)return toast('Download the records, tick the confirmation and type '+confirmation+'.','warn');
+    if(!(await ensureFreshToken())||!current())return;
+    submitting=true;
+    const completed=[],results=[];
+    modal({title:'Deleting confirmed clients',body:`<p id="bulk-delete-running">Deleting 0 of ${plan.length}…</p><p>Keep this page open. Each client has its own database check and transaction.</p>`,actions:[]});
+    for(const item of plan){
+      if(!current())return;
+      try{
+        const {data,error}=await sb.rpc('pb_permanently_delete_exited_member',{p_member_id:item.member_id,p_delete:true,p_confirmation:`DELETE ${item.member_id}`,p_expected_hash:item.review.snapshot_hash,p_request_id:item.request_id,p_export_confirmed:true});
+        if(!current())return;
+        if(error||!data?.deleted){results.push({member_id:item.member_id,client:item.review.client_name,status:'Stopped — deletion not confirmed',reason:error?.message||(data?.blockers||['Deletion check failed']).join(' '),request_id:item.request_id});break;}
+        completed.push(item.review);results.push({member_id:item.member_id,client:item.review.client_name,status:'Deleted',request_id:item.request_id});
+      }catch(error){
+        if(!current())return;
+        results.push({member_id:item.member_id,client:item.review.client_name,status:'Stopped — deletion not confirmed',reason:error.message,request_id:item.request_id});break;
+      }
+      const progress=$('bulk-delete-running');if(progress)progress.textContent=`Deleted ${completed.length} of ${plan.length}…`;
+    }
+    if(!current())return;
+    // A lost response can still mean the server committed. Refresh the deletion feed even after an error.
+    let refreshed=false;
+    try{refreshed=await refreshAfterMemberDeletions(completed,epoch,staffId);}catch(error){if(staffId===state.staff?.id)toast('Refresh the app to verify the final client list.','warn');}
+    if(staffId!==state.staff?.id||state._accountEpoch!==epoch+1)return;
+    for(const item of plan.slice(results.length))results.push({member_id:item.member_id,client:item.review.client_name,status:'Not attempted — processing stopped',request_id:item.request_id});
+    const report={finished_at:new Date().toISOString(),selected_count:selected.length,confirmed_deleted:completed.length,eligible_count:plan.length,skipped,results};
+    modal({title:'Client deletion results',body:`<p><b>${completed.length} deletions confirmed</b> out of ${plan.length} eligible clients. ${skipped.length} clients were excluded before deletion.</p>
+      ${completed.length<plan.length?'<div class="notice notice-warn">Processing stopped. Clients not yet attempted were left unchanged. Any unconfirmed request must be checked against the refreshed records before repeating deletion.</div>':''}
+      ${!refreshed?'<p>Refresh the app to verify the current client list.</p>':''}
+      <div style="max-height:280px;overflow:auto">${results.map(row=>`<p>${statementHtml(row.client)}: <b>${statementHtml(row.status)}</b>${row.reason?'<br>'+statementHtml(row.reason):''}</p>`).join('')}</div>`,actions:[{label:'Download results',cls:'btn-outline',onClick:()=>downloadBulkMemberDeletionData(report,'results')},{label:'Close',onClick:closeModal}]});
+  }}]});
+}
+
 async function openPermanentMemberDeletion(id){
   if(!canApproveClientExit() || !(await ensureFreshToken())) return;
   const epoch=state._accountEpoch,staffId=state.staff?.id;
@@ -4828,19 +4936,9 @@ async function openPermanentMemberDeletion(id){
       if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
       if(error) return toast(error.message,'error');
       if(!data?.deleted) return toast((data?.blockers||['Balances changed. Reload the deletion review.']).join(' '),'warn');
-      const deleted_ids=Object.fromEntries(Object.entries(review.export_data||{}).filter(([table])=>table.startsWith('public.')).map(([table,rows])=>[table,rows.filter(row=>row.id).map(row=>String(row.id))]));
-      // Prevent reads started before the deletion from restoring old totals.
-      const cleanupEpoch=++state._accountEpoch;
-      state._portfolioDataVerified=false;
-      state._financialSnapshot=null;state._financialSnapshotAvailable=false;
-      financialRefreshPromise=null;financialRefreshEpoch=-1;
-      if(financialRefreshTimer){clearTimeout(financialRefreshTimer);financialRefreshTimer=null;}
-      pendingFinancialLoanIds.clear();pendingFullFinancialRefresh=false;
-      cashSnapshots.clear();cashSnapshotRequests.clear();bookActivitySnapshots.clear();bookActivityErrors.clear();bookActivityRequests.clear();
-      await applyMemberDeletionIds([{deleted_ids}],cleanupEpoch);
-      if(cleanupEpoch!==state._accountEpoch || staffId!==state.staff?.id) return;
-      closeModal();state.view='members';state.viewCtx={memberStatus:'exited'};state._membersPage=0;
-      await smartLoadAll();render();toast('Exited client and linked live records permanently deleted.','success');
+      closeModal();
+      if(await refreshAfterMemberDeletions([review],epoch,staffId))toast('Exited client and linked live records permanently deleted.','success');
+      else if(staffId===state.staff?.id&&state._accountEpoch===epoch+1)toast('Deletion confirmed. Refresh the app to verify the latest totals.','warn');
     }catch(error){toast('Deletion was not confirmed. '+error.message,'error');}finally{submitting=false;}
   }}]});
 }
