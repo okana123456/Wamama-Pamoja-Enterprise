@@ -57,8 +57,8 @@ const run=s=>vm.runInContext(s,sandbox),tick=()=>new Promise(resolve=>setImmedia
  sandbox.verify=async()=>{verifyCalled=true;return true;};
  run(`state.staff={id:'admin',role:'admin',business_id:'biz'};state.session={user:{id:'auth'}};
  sb.auth.getSession=async()=>({data:{session:state.session},error:null});
- hydrateDataFromFinancialCache=async()=>0;render=()=>{};scheduleRealtimeRender=()=>{};
- loadOptimizedTablesWithLimit=fetchStages;loadInventoryReferencePrices=async()=>true;
+ hydrateDataFromFinancialCache=async()=>0;syncMemberDeletionFeed=async()=>true;render=()=>{};scheduleRealtimeRender=()=>{};
+ loadOptimizedTablesWithLimit=fetchStages;loadInventoryReferencePrices=async()=>true;loadMemberMatchResolutions=async()=>true;
  applySupervisorDataScope=()=>{};cacheDataKey=()=>{};refreshFinancialSnapshot=verify;
  refreshOfficerLoanDepositBalances=async()=>true;releaseDuePrepaymentsInBackground=()=>{};`);
  const loading=run('loadAllFinancialData()');await tick();await tick();

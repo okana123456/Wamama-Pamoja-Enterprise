@@ -1,0 +1,36 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),code=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+const node={style:{},classList:{toggle(){},add(){},remove(){}}};const box={WamamaFinance:require('../financial-rules.js'),console,Intl,Date,URL,Map,Set,Promise,AbortController,window:{addEventListener(){}},document:{addEventListener(){},getElementById(){return node},querySelector(){return null},documentElement:node},navigator:{onLine:true},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},setInterval(){},setTimeout(){return 1},clearTimeout(){},requestAnimationFrame(){},supabase:{createClient(){return {auth:{onAuthStateChange(){}}}}}};
+vm.createContext(box);vm.runInContext(code.slice(0,code.indexOf('(async function boot(){')),box);const run=s=>vm.runInContext(s,box);
+
+(async()=>{
+run(`state.staff={id:'admin',role:'admin',business_id:'biz'};state._accountEpoch=1;globalThis.calls=[];globalThis.messages=[];
+ensureFreshToken=async()=>true;toast=m=>messages.push(m);globalThis.dialog=null;modal=opts=>{dialog=opts};closeModal=()=>{};render=()=>{};smartLoadAll=async()=>{};
+globalThis.fields={'member-delete-confirm':{value:'DELETE'},'member-delete-export-check':{checked:true}};document.getElementById=id=>fields[id]||{};
+globalThis.exportClicks=0;document.body={appendChild(){}};document.createElement=()=>({click(){exportClicks++},remove(){}});
+globalThis.Blob=function(){};URL.createObjectURL=()=>'/blob';URL.revokeObjectURL=()=>{};globalThis.crypto={randomUUID:()=> 'unique-delete-operation'};
+globalThis.cache=new Map();readFinancialCache=async t=>cache.get(t)||null;writeFinancialCache=async(t,rows,fullSyncAt,reconciledAt,savedAt)=>cache.set(t,{rows,fullSyncAt,reconciledAt,savedAt});
+state.data.members=[{id:'a',status:'inactive',exited_at:'2026-11-30'}, {id:'b',status:'active'}];state.data.repayments=[{id:'r1',member_id:'a'},{id:'r2',member_id:'b'}];
+globalThis.preview={eligible:true,client_name:'Client <A>',snapshot_hash:'hash',row_counts:{'public.pb_members':1,'public.pb_repayments':1},export_data:{'public.pb_members':[{id:'a'}],'public.pb_repayments':[{id:'r1'}]}};
+sb.rpc=async(name,args)=>{calls.push({name,args});return {data:args.p_delete?{deleted:true}:preview,error:null}};`);
+await run("openPermanentMemberDeletion('a')");
+assert.match(run('dialog.body'),/Client &lt;A&gt;/);assert.match(run('dialog.body'),/Past financial and recruitment reports may change/);
+await run('dialog.actions[2].onClick()');assert.equal(run('calls.length'),1,'cannot delete before export');
+run('dialog.actions[1].onClick()');assert.equal(run('exportClicks'),1);
+await run('dialog.actions[2].onClick()');assert.equal(run('calls.at(-1).args.p_expected_hash'),'hash');assert.equal(run('calls.at(-1).args.p_confirmation'),'DELETE a');
+assert.deepEqual(Array.from(run('state.data.members'),r=>r.id),['b']);assert.deepEqual(Array.from(run('state.data.repayments'),r=>r.id),['r2']);
+run("state.staff.role='loan_officer';globalThis.previousCalls=calls.length");await run("openPermanentMemberDeletion('b')");assert.equal(run('calls.length'),run('previousCalls'));
+run(`state.staff.role='admin';globalThis.page=0;cache.set('pb_savings',{rows:[{id:'s1'},{id:'s2'}],fullSyncAt:11,reconciledAt:12,savedAt:13});
+cache.set('pb_member_deletion_feed',{rows:[{request_id:'old',deleted_ids:{'public.pb_savings':['s1']}}],savedAt:Date.parse('2026-11-30T09:00:00Z')});
+state.data.savings=[{id:'s1'},{id:'s2'}];state.data.loans=[{id:'l1'},{id:'l2'}];
+sb.rpc=async(name,args)=>{calls.push({name,args});page++;return {data:{checked_at:'2026-11-30T10:00:00Z',has_more:page===1,rows:page===1?[{request_id:'new',deleted_at:'2026-11-30T09:30:00Z',deleted_ids:{'public.pb_loans':['l1']}}]:[]},error:null}};`);
+assert.equal(await run('syncMemberDeletionFeed()'),true);
+assert.deepEqual(Array.from(run('state.data.savings'),r=>r.id),['s2'],'old receipts reapplied after interrupted writes');
+assert.deepEqual(Array.from(run('state.data.loans'),r=>r.id),['l2']);
+assert.equal(run("cache.get('pb_savings').savedAt"),13,'cache cleanup preserves incremental cursor');
+assert.equal(run('calls.at(-1).args.p_after_request'),'new','keyset pagination');
+run(`sb.rpc=async()=>({error:{message:'Network failed'}})`);assert.equal(await run('syncMemberDeletionFeed()'),false,'failed feed cannot verify financial data');
+run(`sb.rpc=async()=>({error:{code:'PGRST202',message:'Could not find the function'}})`);assert.equal(await run('syncMemberDeletionFeed()'),true,'normal operation before installation remains available');
+run(`sb.rpc=async()=>{state._accountEpoch++;return {data:{checked_at:'2026-11-30T10:00:00Z',rows:[]},error:null}}`);assert.equal(await run('syncMemberDeletionFeed()'),false,'account switch discards another session response');
+console.log('PASS: administrator-only flow, escaped client text, export-first confirmation, exact request binding, local deletion, other-client preservation, paginated deletion feed, persistent tombstone replay, saved cursor safety and session isolation.');
+})().catch(e=>{console.error(e);process.exit(1)});

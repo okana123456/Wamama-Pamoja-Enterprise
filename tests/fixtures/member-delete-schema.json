@@ -1,0 +1,2410 @@
+{
+  "table_columns": [
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_audit_log",
+      "column_name": "action",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_audit_log",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_audit_log",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_audit_log",
+      "column_name": "entity",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_audit_log",
+      "column_name": "entity_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_audit_log",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "jsonb",
+      "table_name": "pb_audit_log",
+      "column_name": "new_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "jsonb",
+      "table_name": "pb_audit_log",
+      "column_name": "old_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_audit_log",
+      "column_name": "staff_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_audit_log",
+      "column_name": "staff_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "closed_by_staff_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "prepayment_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_early_loan_closure_allocations",
+      "column_name": "repayment_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_excess_payments",
+      "column_name": "amount_applied_to_loan",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_excess_payments",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_excess_payments",
+      "column_name": "excess_amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_excess_payments",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_excess_payments",
+      "column_name": "last_released_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_excess_payments",
+      "column_name": "original_payment_amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "original_repayment_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "date",
+      "table_name": "pb_excess_payments",
+      "column_name": "payment_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_excess_payments",
+      "column_name": "released_amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "resolution_reference",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_excess_payments",
+      "column_name": "resolved_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "resolved_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "source",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_excess_payments",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_excess_payments",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "application_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "approved_total_paid",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "asset_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "asset_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "asset_quantity",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "expected_end_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "insurance_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "loan_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "officer_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "order_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "start_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "total_payable",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_fully_paid_loan_close_backup_20260730",
+      "column_name": "weekly_installment",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_guarantors",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "full_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_guarantors",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "location",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_guarantors",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "national_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "phone",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "integer",
+      "table_name": "pb_guarantors",
+      "column_name": "position",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_guarantors",
+      "column_name": "relationship",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_guarantors",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "backed_up_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "bigint",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "backup_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "missing_amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "new_expected_end_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "new_total_payable",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "old_expected_end_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "old_total_payable",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loan_6pct_fix_backup_20260709",
+      "column_name": "old_weekly_installment",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "integer",
+      "table_name": "pb_loans",
+      "column_name": "agreed_term_weeks",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "application_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "asset_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_loans",
+      "column_name": "asset_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "asset_quantity",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_loans",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_loans",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_loans",
+      "column_name": "deposit_applied",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_loans",
+      "column_name": "expected_end_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_loans",
+      "column_name": "gross_loan_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "insurance_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "loan_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "officer_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_loans",
+      "column_name": "order_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "jsonb",
+      "table_name": "pb_loans",
+      "column_name": "return_settlement",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "jsonb",
+      "table_name": "pb_loans",
+      "column_name": "sold_items",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_loans",
+      "column_name": "start_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_loans",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "total_payable",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_loans",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_loans",
+      "column_name": "weekly_installment",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "confirmed_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "confirmed_by_database_role",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "disposition",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "member_a",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "member_a_updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "member_b",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "member_b_updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_member_match_resolutions",
+      "column_name": "reason",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "address",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_members",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_members",
+      "column_name": "date_of_birth",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "email",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "employer",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "exit_reason",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_members",
+      "column_name": "exited_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "exited_by_staff_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "full_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "gender",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_members",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_members",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_members",
+      "column_name": "income_estimate",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "national_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "nearest_town",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "occupation",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_members",
+      "column_name": "officer_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "phone",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_members",
+      "column_name": "registered_on",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_members",
+      "column_name": "registration_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_members",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_members",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "backed_up_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "officer_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "record_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_missing_group_links_backup_20260805",
+      "column_name": "record_type",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "approved_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "asset_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_orders",
+      "column_name": "asset_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_orders",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_orders",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_orders",
+      "column_name": "desired_weekly_installment",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "integer",
+      "table_name": "pb_orders",
+      "column_name": "desired_weeks",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_orders",
+      "column_name": "notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_orders",
+      "column_name": "ordered_on",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_orders",
+      "column_name": "quantity",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_orders",
+      "column_name": "recorded_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_orders",
+      "column_name": "rejection_reason",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_orders",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_orders",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "applied_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "applied_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "deposit_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_preloan_deposit_applications",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "allocation_offset",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "date",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "due_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "prepayment_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_prepayment_releases",
+      "column_name": "repayment_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_repayments",
+      "column_name": "amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "client_operation_hash",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "client_operation_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_repayments",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "edit_notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_repayments",
+      "column_name": "interest",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "loan_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_repayments",
+      "column_name": "meeting_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "meeting_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_repayments",
+      "column_name": "principal",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_repayments",
+      "column_name": "recorded_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_repayments",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "void_reason",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_repayments",
+      "column_name": "voided_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_repayments",
+      "column_name": "voided_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_savings",
+      "column_name": "amount",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_savings",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_savings",
+      "column_name": "client_operation_hash",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "client_operation_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_savings",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_savings",
+      "column_name": "edit_notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_savings",
+      "column_name": "meeting_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "meeting_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_savings",
+      "column_name": "notes",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_savings",
+      "column_name": "recorded_by",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_savings",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_savings",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "application_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "asset_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "asset_name",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "asset_quantity",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "business_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "created_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "expected_end_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "group_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "insurance_fee",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "loan_value",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "member_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "officer_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "uuid",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "order_id",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "date",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "start_date",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "status",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "total_payable",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "updated_at",
+      "schema_name": "public"
+    },
+    {
+      "not_null": false,
+      "data_type": "numeric",
+      "table_name": "pb_sold_items_6pct_backup_20260821",
+      "column_name": "weekly_installment",
+      "schema_name": "public"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "actor_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "numeric(14,2)",
+      "table_name": "product_deposit_transfers",
+      "column_name": "amount",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "business_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "product_deposit_transfers",
+      "column_name": "created_at",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "deposit_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "loan_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "note",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "repayment_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "product_deposit_transfers",
+      "column_name": "request_id",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": false,
+      "data_type": "text",
+      "table_name": "setup_backup",
+      "column_name": "definition",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "setup_backup",
+      "column_name": "name",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": false,
+      "data_type": "timestamp with time zone",
+      "table_name": "setup_backup",
+      "column_name": "saved_at",
+      "schema_name": "wamama_deposit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "exit_history",
+      "column_name": "approved_at",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "exit_history",
+      "column_name": "approved_by",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "exit_history",
+      "column_name": "business_id",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "uuid",
+      "table_name": "exit_history",
+      "column_name": "id",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "exit_history",
+      "column_name": "loan_checks",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "exit_history",
+      "column_name": "member_before",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "exit_history",
+      "column_name": "member_id",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "exit_history",
+      "column_name": "reason",
+      "schema_name": "wamama_exit_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "archived_profiles",
+      "column_name": "actor_database_role",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "archived_profiles",
+      "column_name": "archived_at",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "archived_profiles",
+      "column_name": "keeper_id",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "archived_profiles",
+      "column_name": "member_before",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "archived_profiles",
+      "column_name": "next_of_kin_before",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "archived_profiles",
+      "column_name": "reason",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "archived_profiles",
+      "column_name": "source_id",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "merge_row_audit",
+      "column_name": "after_row",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merge_row_audit",
+      "column_name": "batch",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "merge_row_audit",
+      "column_name": "before_row",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merge_row_audit",
+      "column_name": "row_id",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merge_row_audit",
+      "column_name": "table_name",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merge_runs",
+      "column_name": "batch",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "merge_runs",
+      "column_name": "completed_at",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "merge_runs",
+      "column_name": "summary",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merge_selection",
+      "column_name": "batch",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "merge_selection",
+      "column_name": "payload",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "merged_profiles",
+      "column_name": "archived_at",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merged_profiles",
+      "column_name": "batch",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merged_profiles",
+      "column_name": "keeper_id",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "merged_profiles",
+      "column_name": "member_before",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "merged_profiles",
+      "column_name": "source_id",
+      "schema_name": "wamama_member_cleanup_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "settlements",
+      "column_name": "actor_id",
+      "schema_name": "wamama_returns_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "settlements",
+      "column_name": "business_id",
+      "schema_name": "wamama_returns_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "timestamp with time zone",
+      "table_name": "settlements",
+      "column_name": "created_at",
+      "schema_name": "wamama_returns_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "settlements",
+      "column_name": "loan_id",
+      "schema_name": "wamama_returns_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "text",
+      "table_name": "settlements",
+      "column_name": "request_id",
+      "schema_name": "wamama_returns_private"
+    },
+    {
+      "not_null": true,
+      "data_type": "jsonb",
+      "table_name": "settlements",
+      "column_name": "result",
+      "schema_name": "wamama_returns_private"
+    }
+  ],
+  "foreign_keys": [
+    {
+      "definition": "FOREIGN KEY (staff_id) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_audit_log",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_audit_log_staff_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (member_id) REFERENCES pb_members(id) ON DELETE CASCADE",
+      "source_table": "pb_guarantors",
+      "target_table": "pb_members",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_guarantors_member_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (asset_id) REFERENCES pb_inventory(id) ON DELETE SET NULL",
+      "source_table": "pb_loans",
+      "target_table": "pb_inventory",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_loans_asset_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (group_id) REFERENCES pb_groups(id) ON DELETE SET NULL",
+      "source_table": "pb_loans",
+      "target_table": "pb_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_loans_group_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (member_id) REFERENCES pb_members(id) ON DELETE CASCADE",
+      "source_table": "pb_loans",
+      "target_table": "pb_members",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_loans_member_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (officer_id) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_loans",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_loans_officer_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (order_id) REFERENCES pb_orders(id) ON DELETE SET NULL",
+      "source_table": "pb_loans",
+      "target_table": "pb_orders",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_loans_order_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (group_id) REFERENCES pb_groups(id) ON DELETE SET NULL",
+      "source_table": "pb_members",
+      "target_table": "pb_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_members_group_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (officer_id) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_members",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_members_officer_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (approved_by) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_orders",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_orders_approved_by_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (asset_id) REFERENCES pb_inventory(id) ON DELETE SET NULL",
+      "source_table": "pb_orders",
+      "target_table": "pb_inventory",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_orders_asset_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (group_id) REFERENCES pb_groups(id) ON DELETE SET NULL",
+      "source_table": "pb_orders",
+      "target_table": "pb_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_orders_group_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (member_id) REFERENCES pb_members(id) ON DELETE CASCADE",
+      "source_table": "pb_orders",
+      "target_table": "pb_members",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_orders_member_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (recorded_by) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_orders",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_orders_recorded_by_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (group_id) REFERENCES pb_groups(id) ON DELETE SET NULL",
+      "source_table": "pb_repayments",
+      "target_table": "pb_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_repayments_group_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (loan_id) REFERENCES pb_loans(id) ON DELETE CASCADE",
+      "source_table": "pb_repayments",
+      "target_table": "pb_loans",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_repayments_loan_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (meeting_id) REFERENCES pb_meetings(id) ON DELETE SET NULL",
+      "source_table": "pb_repayments",
+      "target_table": "pb_meetings",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_repayments_meeting_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (member_id) REFERENCES pb_members(id) ON DELETE CASCADE",
+      "source_table": "pb_repayments",
+      "target_table": "pb_members",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_repayments_member_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (recorded_by) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_repayments",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_repayments_recorded_by_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (group_id) REFERENCES pb_groups(id) ON DELETE SET NULL",
+      "source_table": "pb_savings",
+      "target_table": "pb_groups",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_savings_group_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (meeting_id) REFERENCES pb_meetings(id) ON DELETE SET NULL",
+      "source_table": "pb_savings",
+      "target_table": "pb_meetings",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_savings_meeting_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (member_id) REFERENCES pb_members(id) ON DELETE CASCADE",
+      "source_table": "pb_savings",
+      "target_table": "pb_members",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_savings_member_id_fkey"
+    },
+    {
+      "definition": "FOREIGN KEY (recorded_by) REFERENCES pb_staff(id) ON DELETE SET NULL",
+      "source_table": "pb_savings",
+      "target_table": "pb_staff",
+      "source_schema": "public",
+      "target_schema": "public",
+      "constraint_name": "pb_savings_recorded_by_fkey"
+    }
+  ],
+  "installed_triggers": [
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_guard_exited_client BEFORE INSERT OR DELETE OR UPDATE ON pb_excess_payments FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_exited_financial_history()",
+      "table_name": "pb_excess_payments",
+      "schema_name": "public",
+      "trigger_name": "pb_guard_exited_client",
+      "function_name": "protect_exited_financial_history",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_excess_payments FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_excess_payments",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_guarantors FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_guarantors",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_block_exact_duplicate_active_loans_trigger BEFORE INSERT OR UPDATE OF status, member_id, order_id, asset_id, loan_value, start_date ON pb_loans FOR EACH ROW EXECUTE FUNCTION pb_block_exact_duplicate_active_loans()",
+      "table_name": "pb_loans",
+      "schema_name": "public",
+      "trigger_name": "pb_block_exact_duplicate_active_loans_trigger",
+      "function_name": "pb_block_exact_duplicate_active_loans",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_guard_exited_client BEFORE INSERT OR DELETE OR UPDATE ON pb_loans FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_exited_financial_history()",
+      "table_name": "pb_loans",
+      "schema_name": "public",
+      "trigger_name": "pb_guard_exited_client",
+      "function_name": "protect_exited_financial_history",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_loans FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_loans",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_validate_combined_sold_items_trigger BEFORE INSERT OR UPDATE OF sold_items, loan_value, asset_quantity, business_id ON pb_loans FOR EACH ROW EXECUTE FUNCTION pb_validate_combined_sold_items()",
+      "table_name": "pb_loans",
+      "schema_name": "public",
+      "trigger_name": "pb_validate_combined_sold_items_trigger",
+      "function_name": "pb_validate_combined_sold_items",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_aa_guard_member_identity_trigger BEFORE INSERT OR UPDATE OF national_id, business_id ON pb_members FOR EACH ROW EXECUTE FUNCTION pb_guard_member_identity()",
+      "table_name": "pb_members",
+      "schema_name": "public",
+      "trigger_name": "pb_aa_guard_member_identity_trigger",
+      "function_name": "pb_guard_member_identity",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_protect_member_exit BEFORE INSERT OR DELETE OR UPDATE ON pb_members FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_member_exit()",
+      "table_name": "pb_members",
+      "schema_name": "public",
+      "trigger_name": "pb_protect_member_exit",
+      "function_name": "protect_member_exit",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_members FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_members",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_guard_exited_client BEFORE INSERT OR DELETE OR UPDATE ON pb_orders FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_exited_financial_history()",
+      "table_name": "pb_orders",
+      "schema_name": "public",
+      "trigger_name": "pb_guard_exited_client",
+      "function_name": "protect_exited_financial_history",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_orders FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_orders",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_aa_guard_repeated_meeting_receipt_trigger BEFORE INSERT ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_guard_repeated_meeting_receipt()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_aa_guard_repeated_meeting_receipt_trigger",
+      "function_name": "pb_guard_repeated_meeting_receipt",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_block_rapid_duplicate_pending_repayment_trigger BEFORE INSERT ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_block_rapid_duplicate_pending_repayment()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_block_rapid_duplicate_pending_repayment_trigger",
+      "function_name": "pb_block_rapid_duplicate_pending_repayment",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_capture_repayment_excess_trigger BEFORE INSERT OR UPDATE OF amount, status ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_capture_repayment_excess()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_capture_repayment_excess_trigger",
+      "function_name": "pb_capture_repayment_excess",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_guard_exited_client BEFORE INSERT OR DELETE OR UPDATE ON pb_repayments FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_exited_financial_history()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_guard_exited_client",
+      "function_name": "protect_exited_financial_history",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_protect_excess_source_repayment_trigger BEFORE DELETE ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_protect_excess_source_repayment()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_protect_excess_source_repayment_trigger",
+      "function_name": "pb_protect_excess_source_repayment",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_protect_product_deposit_transfer BEFORE DELETE OR UPDATE ON pb_repayments FOR EACH ROW EXECUTE FUNCTION wamama_deposit_private.protect_transfer_repayment()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_protect_product_deposit_transfer",
+      "function_name": "protect_transfer_repayment",
+      "function_schema": "wamama_deposit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trg_pb_repayment_auto_close_loan AFTER INSERT OR DELETE OR UPDATE OF amount, status, loan_id ON pb_repayments FOR EACH ROW EXECUTE FUNCTION pb_repayment_auto_close_loan_trigger()",
+      "table_name": "pb_repayments",
+      "schema_name": "public",
+      "trigger_name": "trg_pb_repayment_auto_close_loan",
+      "function_name": "pb_repayment_auto_close_loan_trigger",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_aa_guard_repeated_meeting_saving_trigger BEFORE INSERT ON pb_savings FOR EACH ROW EXECUTE FUNCTION pb_guard_repeated_meeting_saving()",
+      "table_name": "pb_savings",
+      "schema_name": "public",
+      "trigger_name": "pb_aa_guard_repeated_meeting_saving_trigger",
+      "function_name": "pb_guard_repeated_meeting_saving",
+      "function_schema": "public"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_guard_exited_client BEFORE INSERT OR DELETE OR UPDATE ON pb_savings FOR EACH ROW EXECUTE FUNCTION wamama_exit_private.protect_exited_financial_history()",
+      "table_name": "pb_savings",
+      "schema_name": "public",
+      "trigger_name": "pb_guard_exited_client",
+      "function_name": "protect_exited_financial_history",
+      "function_schema": "wamama_exit_private"
+    },
+    {
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pb_touch_updated_at_trigger BEFORE UPDATE ON pb_savings FOR EACH ROW EXECUTE FUNCTION pb_touch_updated_at()",
+      "table_name": "pb_savings",
+      "schema_name": "public",
+      "trigger_name": "pb_touch_updated_at_trigger",
+      "function_name": "pb_touch_updated_at",
+      "function_schema": "public"
+    }
+  ],
+  "guard_definitions": [
+    {
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.pb_protect_excess_source_repayment()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\nbegin\r\n  if exists (\r\n    select 1 from public.pb_excess_payments ep\r\n    where ep.original_repayment_id = old.id::text\r\n  ) then\r\n    raise exception 'This repayment has a loan deposit / prepayment record and cannot be deleted. Resolve or correct it from the loan deposit / prepayment records.';\r\n  end if;\r\n  return old;\r\nend;\r\n$function$\n",
+      "schema_name": "public",
+      "function_name": "pb_protect_excess_source_repayment",
+      "definition_hash": "c0f391d3834893b4ce6775a05a2fc3b9"
+    },
+    {
+      "arguments": "p_loan_id text",
+      "definition": "CREATE OR REPLACE FUNCTION public.pb_reconcile_paid_loan(p_loan_id text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\ndeclare\r\n  v_total_payable numeric := 0;\r\n  v_total_paid numeric := 0;\r\n  v_status text;\r\n  v_closed boolean := false;\r\nbegin\r\n  if nullif(trim(p_loan_id), '') is null then return false; end if;\r\n\r\n  select coalesce(l.total_payable, 0), lower(coalesce(l.status::text, ''))\r\n    into v_total_payable, v_status\r\n  from public.pb_loans l\r\n  where l.id::text = p_loan_id\r\n  for update;\r\n\r\n  if not found or v_status <> 'active' or v_total_payable <= 0 then return false; end if;\r\n\r\n  select coalesce(sum(coalesce(r.amount, 0)), 0)\r\n    into v_total_paid\r\n  from public.pb_repayments r\r\n  where r.voided_at is null and lower(coalesce(r.status::text,'approved')) <> 'voided' and r.loan_id::text = p_loan_id\r\n    and lower(coalesce(r.status::text, 'approved')) not in ('pending','rejected','cancelled');\r\n\r\n  if v_total_paid + 0.01 >= v_total_payable then\r\n    update public.pb_loans\r\n    set status = 'completed'\r\n    where id::text = p_loan_id and lower(coalesce(status::text, '')) = 'active';\r\n    v_closed := found;\r\n  end if;\r\n  return v_closed;\r\nend;\r\n$function$\n",
+      "schema_name": "public",
+      "function_name": "pb_reconcile_paid_loan",
+      "definition_hash": "0016cfa1e12718526742b2e98759f5fb"
+    },
+    {
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.pb_repayment_auto_close_loan_trigger()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\nbegin\r\n  if tg_op = 'DELETE' then\r\n    perform public.pb_reconcile_paid_loan(old.loan_id::text);\r\n    return old;\r\n  end if;\r\n\r\n  perform public.pb_reconcile_paid_loan(new.loan_id::text);\r\n\r\n  if tg_op = 'UPDATE' and old.loan_id::text is distinct from new.loan_id::text then\r\n    perform public.pb_reconcile_paid_loan(old.loan_id::text);\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "schema_name": "public",
+      "function_name": "pb_repayment_auto_close_loan_trigger",
+      "definition_hash": "f7a020e59c63cdf6f04bd5d851370620"
+    },
+    {
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION wamama_deposit_private.protect_transfer_repayment()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\nbegin\r\n if exists(select 1 from wamama_deposit_private.product_deposit_transfers t where t.repayment_id=old.id::text) then\r\n  if tg_op='DELETE' then raise exception 'An authorized deposit transfer cannot be deleted as a cash repayment. Review its deposit allocation.'; end if;\r\n  if (to_jsonb(new)-'updated_at') is distinct from (to_jsonb(old)-'updated_at') then raise exception 'An authorized deposit transfer cannot be edited or voided as a cash repayment. Review its deposit allocation.'; end if;\r\n end if;\r\n if tg_op='DELETE' then return old; end if;return new;\r\nend;$function$\n",
+      "schema_name": "wamama_deposit_private",
+      "function_name": "protect_transfer_repayment",
+      "definition_hash": "6fc4c1c9c26bbda85cb5acec3f540feb"
+    },
+    {
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION wamama_exit_private.protect_exited_financial_history()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\ndeclare row_data jsonb; previous_data jsonb; m record;\r\nbegin\r\n if tg_op<>'DELETE' then row_data:=to_jsonb(new); end if;\r\n if tg_op<>'INSERT' then previous_data:=to_jsonb(old); end if;\r\n for m in select x.id,x.exited_at from public.pb_members x where\r\n (x.id::text=row_data->>'member_id' and x.business_id::text=row_data->>'business_id') or\r\n (x.id::text=previous_data->>'member_id' and x.business_id::text=previous_data->>'business_id') for share loop\r\n if m.exited_at is not null then raise exception 'This client has formally exited. Historical financial records are read-only.';end if;\r\n end loop;\r\n if tg_op='DELETE' then return old;end if;return new;\r\nend;$function$\n",
+      "schema_name": "wamama_exit_private",
+      "function_name": "protect_exited_financial_history",
+      "definition_hash": "3877759bbe71fc34156b69425da66663"
+    },
+    {
+      "arguments": "",
+      "definition": "CREATE OR REPLACE FUNCTION wamama_exit_private.protect_member_exit()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'public', 'pg_temp'\nAS $function$\r\nbegin\r\n if tg_op='DELETE' then\r\n if old.exited_at is not null then raise exception 'Exited client history cannot be deleted.'; end if;return old;end if;\r\n if tg_op='INSERT' then\r\n if new.exited_at is not null or new.exited_by_staff_id is not null or new.exit_reason is not null then raise exception 'Use the approved client exit process.';end if;return new;end if;\r\n if old.exited_at is not null and (new.exited_at is distinct from old.exited_at or new.exited_by_staff_id is distinct from old.exited_by_staff_id or new.exit_reason is distinct from old.exit_reason or new.status is distinct from old.status or new.business_id::text is distinct from old.business_id::text or new.id::text is distinct from old.id::text) then raise exception 'Exited client history cannot be reactivated or rewritten.'; end if;\r\n if old.exited_at is null and (new.exited_at is not null or new.exited_by_staff_id is not null or new.exit_reason is not null) and not exists(\r\n select 1 from wamama_exit_private.exit_history h where h.member_id=new.id::text and h.business_id=new.business_id::text and h.approved_at=new.exited_at and h.approved_by=new.exited_by_staff_id and h.reason=new.exit_reason\r\n ) then raise exception 'Use the approved client exit process.';end if;\r\n return new;\r\nend;$function$\n",
+      "schema_name": "wamama_exit_private",
+      "function_name": "protect_member_exit",
+      "definition_hash": "df4306757cc4100b79d8eb6230a50380"
+    }
+  ]
+}

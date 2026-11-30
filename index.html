@@ -626,7 +626,7 @@ function startCashTotalsRequest(range){
         state._portfolioRefreshFailed=true;state._portfolioDataVerified=false;
       }else cashSnapshots.set(key,data);
       scheduleRealtimeRender();
-    })().finally(()=>cashSnapshotRequests.delete(key));
+    })().finally(()=>{if(cashSnapshotRequests.get(key)===request) cashSnapshotRequests.delete(key);});
     cashSnapshotRequests.set(key,request);
   }
 }
@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261129-egress-deltas';
+const APP_RELEASE='20261130-client-deletion';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -2118,6 +2118,11 @@ async function loadAllFinancialData(){
   state._dataTableErrors=new Set();
   const map = { pb_groups:'groups', pb_members:'members', pb_guarantors:'guarantors', pb_staff:'staff', pb_inventory:'inventory', pb_loans:'loans', pb_orders:'orders', pb_savings:'savings', pb_repayments:'repayments', pb_excess_payments:'excessPayments', pb_meetings:'meetings', pb_suppliers:'suppliers', pb_purchases:'purchases', pb_purchase_lines:'purchaseLines', pb_reconciliations:'reconciliations', pb_expenses:'expenses' };
   const cacheHits=await hydrateDataFromFinancialCache(tables,map);
+  if(epoch!==state._accountEpoch) return;
+  if(!(await syncMemberDeletionFeed())){
+    if(epoch!==state._accountEpoch) return;
+    state._portfolioRefreshFailed=true;state._portfolioDataVerified=false;state.loading=false;render();return;
+  }
   if(epoch!==state._accountEpoch) return;
   if(!cacheHits){ state.loading=true; render(); }
   let jwtBroken = false;
@@ -4550,6 +4555,7 @@ function memberActions(ev, id){
     ...(canManageStatus && !m.exited_at && m?.status === 'inactive' ? [{ label:'Activate member', onClick: ()=>activateMemberAccount(id) }] : []),
     ...(canManageStatus && !m.exited_at && m?.status === 'active' && savingsBalance > 0 ? [{ label:'Refund savings and close account', danger:true, onClick: ()=>openSavingsRefundAndClose(id) }] : []),
     ...(canApproveClientExit() && !m.exited_at ? [{label:'Review and approve exit',onClick:()=>openMemberExit(id)}] : []),
+    ...(canApproveClientExit() && m.exited_at ? [{label:'Permanently delete exited client',danger:true,onClick:()=>openPermanentMemberDeletion(id)}] : []),
     ...(canRemoveDuplicate ? [{ label:'Delete empty duplicate', danger:true, onClick: ()=>deleteEmptyDuplicateMember(id) }] : []),
     'sep',
     ...(canManageStatus && !m.exited_at ? [{ label:'Deactivate member', danger:true, onClick: ()=>confirmDialog(`Deactivate "${m.full_name}"? They will no longer appear in active member lists.`, async()=>{
@@ -4560,6 +4566,110 @@ function memberActions(ev, id){
   ]);
 }
 function canApproveClientExit(){ return ['admin','ceo'].includes(currentStaffRole()); }
+const MEMBER_DELETE_TABLE_KEYS={pb_members:'members',pb_loans:'loans',pb_orders:'orders',pb_repayments:'repayments',pb_savings:'savings',pb_excess_payments:'excessPayments',pb_guarantors:'guarantors',pb_member_match_resolutions:null};
+async function applyMemberDeletionIds(receipts,epoch=state._accountEpoch){
+  const idsByTable=new Map();
+  for(const receipt of receipts) for(const [qualified,ids] of Object.entries(receipt.deleted_ids||{})){
+    const table=qualified.replace(/^public\./,'');
+    if(!Object.prototype.hasOwnProperty.call(MEMBER_DELETE_TABLE_KEYS,table) || !Array.isArray(ids)) continue;
+    if(!idsByTable.has(table)) idsByTable.set(table,new Set());
+    ids.forEach(id=>idsByTable.get(table).add(String(id)));
+  }
+  for(const [table,ids] of idsByTable){
+    if(epoch!==state._accountEpoch) return false;
+    const key=MEMBER_DELETE_TABLE_KEYS[table];
+    if(key){state.data[key]=(state.data[key]||[]).filter(row=>!ids.has(String(row.id)));cacheDataKey(key,state.data[key]);}
+    else state._memberMatchResolutions=(state._memberMatchResolutions||[]).filter(row=>!ids.has(String(row.id)));
+    const cached=await readFinancialCache(table);
+    if(epoch!==state._accountEpoch) return false;
+    if(cached?.rows) await writeFinancialCache(table,cached.rows.filter(row=>!ids.has(String(row.id))),cached.fullSyncAt,cached.reconciledAt,cached.savedAt);
+  }
+  return epoch===state._accountEpoch;
+}
+async function syncMemberDeletionFeed(){
+  const epoch=state._accountEpoch,staffId=state.staff?.id;
+  const cached=await readFinancialCache('pb_member_deletion_feed');
+  const receipts=new Map((cached?.rows||[]).map(row=>[row.request_id,row]));
+  const since=cached?.savedAt?new Date(cached.savedAt-INCREMENTAL_SYNC_OVERLAP_MS).toISOString():null;
+  let afterTime=null,afterRequest=null,until=null;
+  for(let page=0;page<1000;page++){
+    const {data,error}=await sb.rpc('pb_member_deletion_feed',{p_since:since,p_after_time:afterTime,p_after_request:afterRequest,p_until:until});
+    if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return false;
+    // Before this feature's SQL is installed no permanent deletion can occur.
+    if(error && /PGRST202|could not find the function|does not exist/i.test(`${error.code||''} ${error.message||''}`)) return true;
+    if(error || !Array.isArray(data?.rows) || !Number.isFinite(Date.parse(data.checked_at))) return false;
+    until=data.checked_at;
+    data.rows.forEach(row=>receipts.set(row.request_id,row));
+    if(data.has_more){
+      const last=data.rows.at(-1);
+      if(!last || (last.deleted_at===afterTime && last.request_id===afterRequest)) return false;
+      afterTime=last.deleted_at;afterRequest=last.request_id;continue;
+    }
+    // Reapply saved receipts too, so a previous interrupted cache write cannot resurrect deleted history.
+    const all=[...receipts.values()];
+    if(!(await applyMemberDeletionIds(all,epoch))) return false;
+    await writeFinancialCache('pb_member_deletion_feed',all,Date.parse(until),Date.parse(until),Date.parse(until));
+    return epoch===state._accountEpoch;
+  }
+  return false;
+}
+async function openPermanentMemberDeletion(id){
+  if(!canApproveClientExit() || !(await ensureFreshToken())) return;
+  const epoch=state._accountEpoch,staffId=state.staff?.id;
+  let review;
+  try{
+    const response=await sb.rpc('pb_permanently_delete_exited_member',{p_member_id:id,p_delete:false});
+    if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+    if(response.error) return toast('Deletion review could not be loaded. '+response.error.message,'error');
+    review=response.data;
+  }catch(error){return toast('Deletion review failed. '+error.message,'error');}
+  if(!review?.eligible) return modal({title:'Client cannot be deleted',body:`<p>${(review?.blockers||['Approve the exit and settle all balances first.']).map(statementHtml).join('<br>')}</p>`,actions:[{label:'Back',onClick:closeModal}]});
+  let exported=false,submitting=false;
+  const rowLabels={'public.pb_members':'Client profile','public.pb_loans':'Loans','public.pb_orders':'Orders','public.pb_repayments':'Loan payment records','public.pb_savings':'Savings records','public.pb_excess_payments':'Loan and product deposits','public.pb_guarantors':'Next-of-kin contacts','public.pb_prepayment_releases':'Scheduled deposit allocations','public.pb_preloan_deposit_applications':'Deposits used for product purchases','public.pb_early_loan_closure_allocations':'Early loan settlement allocations','public.pb_member_match_resolutions':'Duplicate-review links','public.pb_audit_log':'Related activity history','wamama_deposit_private.product_deposit_transfers':'Authorized deposit transfers','wamama_returns_private.settlements':'Product return settlements','wamama_exit_private.exit_history':'Exit approval history'};
+  const requestId=crypto.randomUUID();
+  modal({title:'Permanently delete exited client',body:`
+    <p><b>${statementHtml(review.client_name)}</b></p>
+    <div class="notice notice-warn">This permanently removes this client's live profile and the linked records listed below. Past financial and recruitment reports may change. The app cannot undo this deletion.</div>
+    <p>Groups, shared meetings, inventory and other clients are kept. Previously exported files and separate technical backups are outside this action.</p>
+    <div style="max-height:180px;overflow:auto">${Object.entries(review.row_counts||{}).filter(([,n])=>n>0).map(([table,n])=>`<div>${statementHtml(rowLabels[table]||'Related records')}: <b>${Number(n)}</b></div>`).join('')}</div>
+    <p>Download the client records first and keep any copies your business requires.</p>
+    <label><input id="member-delete-export-check" type="checkbox"> I have saved the records I need and understand that this removes their live transaction history.</label>
+    <div class="field"><label>Type DELETE to confirm</label><input id="member-delete-confirm" autocomplete="off" /></div>
+  `,actions:[{label:'Cancel',onClick:closeModal},{label:'Download client records',cls:'btn-outline',onClick:()=>{
+    if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+    try{
+      const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),client:review.client_name,member_id:id,records:review.export_data},null,2)],{type:'application/json'});
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=`Wamama_client_records_${id}_${todayISO()}.json`;
+      document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);exported=true;
+    }catch(error){toast('The export could not be downloaded. '+error.message,'error');}
+  }},{label:'Delete permanently',cls:'btn-danger',onClick:async()=>{
+    if(submitting) return;
+    if(!exported || !$('member-delete-export-check')?.checked || $('member-delete-confirm')?.value?.trim()!=='DELETE') return toast('Download the records, tick the confirmation and type DELETE.','warn');
+    submitting=true;
+    try{
+      if(!(await ensureFreshToken()) || epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+      const {data,error}=await sb.rpc('pb_permanently_delete_exited_member',{p_member_id:id,p_delete:true,p_confirmation:`DELETE ${id}`,p_expected_hash:review.snapshot_hash,p_request_id:requestId,p_export_confirmed:true});
+      if(epoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+      if(error) return toast(error.message,'error');
+      if(!data?.deleted) return toast((data?.blockers||['Balances changed. Reload the deletion review.']).join(' '),'warn');
+      const deleted_ids=Object.fromEntries(Object.entries(review.export_data||{}).filter(([table])=>table.startsWith('public.')).map(([table,rows])=>[table,rows.filter(row=>row.id).map(row=>String(row.id))]));
+      // Prevent reads started before the deletion from restoring old totals.
+      const cleanupEpoch=++state._accountEpoch;
+      state._portfolioDataVerified=false;
+      state._financialSnapshot=null;state._financialSnapshotAvailable=false;
+      financialRefreshPromise=null;financialRefreshEpoch=-1;
+      if(financialRefreshTimer){clearTimeout(financialRefreshTimer);financialRefreshTimer=null;}
+      pendingFinancialLoanIds.clear();pendingFullFinancialRefresh=false;
+      cashSnapshots.clear();cashSnapshotRequests.clear();bookActivitySnapshots.clear();bookActivityErrors.clear();bookActivityRequests.clear();
+      await applyMemberDeletionIds([{deleted_ids}],cleanupEpoch);
+      if(cleanupEpoch!==state._accountEpoch || staffId!==state.staff?.id) return;
+      closeModal();state.view='members';state.viewCtx={memberStatus:'exited'};state._membersPage=0;
+      await smartLoadAll();render();toast('Exited client and linked live records permanently deleted.','success');
+    }catch(error){toast('Deletion was not confirmed. '+error.message,'error');}finally{submitting=false;}
+  }}]});
+}
+
 async function openMemberExit(id){
   if(!canApproveClientExit() || !(await ensureFreshToken())) return;
   const epoch=state._accountEpoch,staffId=state.staff?.id;
@@ -5162,6 +5272,7 @@ function pageMemberProfile(){
         <div class="desc">${g?.name||'—'} · ID ${m.national_id} · ${m.phone||''}</div>
       </div>
       <div class="actions">
+        ${canApproveClientExit() && m.exited_at?`<button class="btn btn-outline" onclick="openPermanentMemberDeletion('${m.id}')">Permanently delete exited client</button>`:''}
         ${canApproveClientExit() && !m.exited_at?`<button class="btn btn-outline" onclick="openMemberExit('${m.id}')">Review and approve exit</button>`:''}
         ${(state.staff.role==='admin'||can('approve_group')) && !m.exited_at && m.status==='inactive' ? `<button class="btn btn-primary" onclick="activateMemberAccount('${m.id}')">Activate member</button>` : ''}
         ${(state.staff.role==='admin'||can('approve_group')) && m.status==='active' && totalSv > 0 ? `<button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="openSavingsRefundAndClose('${m.id}')">Refund savings and close</button>` : ''}
