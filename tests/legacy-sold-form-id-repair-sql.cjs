@@ -1,0 +1,38 @@
+const fs=require('fs'),assert=require('node:assert/strict');
+const {PGlite}=require(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+(async()=>{
+ const db=new PGlite();const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
+ await db.exec(`create role anon;create role authenticated;
+ create table pb_members(id uuid primary key,business_id text,full_name text,phone text);
+ create table pb_orders(id uuid primary key,business_id text,member_id uuid,group_id text,notes text);
+ create table pb_loans(id uuid primary key,business_id text,member_id uuid,order_id uuid,group_id text,asset_name text,loan_value numeric,gross_loan_value numeric,total_payable numeric,status text);
+ insert into pb_members values('${id(1)}','biz','Client One','0712345678'),('${id(2)}','biz','Client Two','0112345678');`);
+ const meta={source:'sold_items',rows:[{client_name:' CLIENT ONE ',phone:'+254712345678',product:'Product A',loan_amount:1000},{client_name:'Client Two',phone:'0112345678',product:'Product B',loan_amount:500}]};
+ const originalNotes=JSON.stringify(meta);
+ await db.query('insert into pb_orders values($1,$2,null,$3,$4)',[id(10),'biz','group',originalNotes]);
+ await db.exec(`insert into pb_loans values('${id(20)}','biz','${id(1)}','${id(10)}','group','Product A',900,1000,1120,'completed'),('${id(21)}','biz','${id(2)}','${id(10)}','group','Product B',500,null,560,'active');`);
+ await db.exec(fs.readFileSync(__dirname+'/../wamama-loan-order-link-integrity.sql','utf8'));
+ const helper=fs.readFileSync(__dirname+'/../wamama-legacy-sold-form-id-repair.sql','utf8');await db.exec(helper);await db.exec(helper);
+ const propose=async (m=meta)=>{
+  const o=(await db.query('select to_jsonb(o) o from pb_orders o')).rows[0].o;o.notes=JSON.stringify(m);
+  return (await db.query('select wamama_order_private.propose_legacy_ids($1::jsonb) p',[JSON.stringify(o)])).rows[0].p;
+ };
+ assert.equal((await propose()).eligible,true);
+ let changed=structuredClone(meta);changed.rows[0].phone='0799999999';assert.equal((await propose(changed)).eligible,false);
+ changed=structuredClone(meta);changed.rows.push(structuredClone(meta.rows[0]));assert.equal((await propose(changed)).eligible,false,'ambiguous matching rows blocked');
+ changed=structuredClone(meta);changed.rows[0].loan_amount=1001;assert.equal((await propose(changed)).eligible,false);
+ changed=structuredClone(meta);changed.rows[0].client_name='Different Person';assert.equal((await propose(changed)).eligible,false);
+ await db.exec(`insert into pb_members values('${id(3)}','biz','Client One','0712345678')`);assert.equal((await propose()).eligible,false);await db.exec(`delete from pb_members where id='${id(3)}'`);
+ const before=(await db.query('select jsonb_agg(to_jsonb(l) order by id) loans from pb_loans l')).rows[0].loans;
+ const p=await propose();
+ await db.exec('begin');
+ await db.query('insert into wamama_order_private.legacy_id_repair_history(business_id,order_id,operator,order_before,notes_after,rows_enriched) select business_id,id::text,current_user,to_jsonb(o),$1,2 from pb_orders o',[p.notes_after]);
+ await db.query('update pb_orders set notes=$1',[p.notes_after]);await db.exec('commit');
+ const after=(await db.query('select jsonb_agg(to_jsonb(l) order by id) loans from pb_loans l')).rows[0].loans;assert.deepEqual(after,before);
+ const repaired=JSON.parse((await db.query('select notes from pb_orders')).rows[0].notes);
+ assert.equal(repaired.rows[0].member_id,id(1));assert.equal(repaired.rows[0].loan_id,id(20));assert.equal(repaired.rows[1].loan_id,id(21));
+ assert.equal((await propose(repaired)).eligible,false,'rerun makes no further edits');
+ assert.equal((await db.query("select has_function_privilege('authenticated','wamama_order_private.propose_legacy_ids(jsonb)','execute') a")).rows[0].a,false);
+ assert.equal((await db.query('select order_before->>\'notes\' old from wamama_order_private.legacy_id_repair_history')).rows[0].old,originalNotes);
+ await db.close();console.log('PASS: strict unique identity/product/principal matches; country-code phone normalization; financed amount uses gross principal; whole form holds if any ambiguity; metadata-only changes; original backup; existing guard accepts repair; safe rerun and API denied.');
+})().catch(e=>{console.error(e);process.exit(1)});

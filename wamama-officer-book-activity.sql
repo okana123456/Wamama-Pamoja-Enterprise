@@ -35,6 +35,7 @@ with context as (
  left join public.pb_groups g on g.id::text=coalesce(m.group_id::text,s.group_id::text)
  and g.business_id::text=c.business_id::text
  where to_jsonb(s)->>'voided_at' is null
+ and coalesce(to_jsonb(s)->>'notes','') not like 'Internal transfer from loan/product deposit %'
  and lower(coalesce(s.status::text,'approved')) not in ('pending','rejected','cancelled','voided')
  and coalesce(s.meeting_date::date,(s.created_at at time zone 'Africa/Nairobi')::date) between p_start and p_end
 ), authorized as (

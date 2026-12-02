@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261130-member-bulk-selection';
+const APP_RELEASE='20261203-client-deposit-reconciliation';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -3658,6 +3658,10 @@ function arrearDateRange(){
   return { start: '2000-01-01', end: '2999-12-31' };
 }
 
+function isDepositReconciliationSavings(row){
+  return /^Internal transfer from loan\/product deposit /i.test(String(row?.notes||''));
+}
+
 function pageDashboard(){
   const provisional=dashboardShowsProvisionalFigures();
   if(!provisional && !financialFiguresReady()) return;
@@ -3682,7 +3686,7 @@ function pageDashboard(){
   };
   const inRangeFallback=(dateStr,createdAt)=>dateInReportRange(dateStr,createdAt,{start,end});
 
-  const savings = state.data.savings.filter(s => inRangeFallback(s.meeting_date||'', s.created_at) && countsInBalance(s));
+  const savings = state.data.savings.filter(s => inRangeFallback(s.meeting_date||'', s.created_at) && countsInBalance(s) && !isDepositReconciliationSavings(s));
   const repayments = state.data.repayments.filter(r => inRangeFallback(r.meeting_date||'', r.created_at) && countsAsCashReceived(r) && isClientRepayment(r));
   const {savingsByMember,repaymentsByLoan}=buildBalanceIndexes();
   const totalSavings = savings.reduce((a,b)=>a+Number(b.amount||0),0);
@@ -3733,6 +3737,7 @@ function pageDashboard(){
   $('page').innerHTML = `
     <div class="page-head">
       <div><h1>Operational overview</h1><div class="desc">Real-time portfolio status.</div></div>
+      ${canManageExcessPayments()?'<button class="btn btn-outline" onclick="openClientDepositAccounts()">Client deposits &amp; reconciliation</button>':''}
     </div>
     ${dashboardOfficerSelector()}
     ${provisional?provisionalFiguresNotice():''}
@@ -4009,7 +4014,7 @@ function officerFinancialSummary(officerId,range,{groupId='',status=''}={}){
   }
   const arrearsRows=portfolioArrears.filter(r=>ownsLoan(r.loan) && (!groupId || String(r.group?.id)===String(groupId)) &&
       (!status || r.loan.status===status));
-  const savings=state.data.savings.filter(s=>(!officerId || String(s.recorded_by)===String(officerId)) && inGroup(s) && countsInBalance(s) && dateInReportRange(s.meeting_date,s.created_at,range));
+  const savings=state.data.savings.filter(s=>(!officerId || String(s.recorded_by)===String(officerId)) && inGroup(s) && countsInBalance(s) && !isDepositReconciliationSavings(s) && dateInReportRange(s.meeting_date,s.created_at,range));
   const repayments=state.data.repayments.filter(r=>(!officerId || String(r.recorded_by)===String(officerId)) && inGroup(r) && isClientRepayment(r) && countsAsCashReceived(r) && dateInReportRange(r.meeting_date,r.created_at,range));
   const cash=periodCashTotals(range,officerId,groupId);
   const balances=activeLoans.map(l=>loanFinancialMetrics(l));
@@ -5542,6 +5547,7 @@ function pageMemberProfile(){
         <div class="desc">${g?.name||'—'} · ID ${m.national_id} · ${m.phone||''}</div>
       </div>
       <div class="actions">
+        ${canManageExcessPayments()?`<button class="btn btn-outline" onclick="openClientDepositAccounts('${m.id}')">View deposits &amp; reconcile</button>`:''}
         ${canApproveClientExit() && m.exited_at?`<button class="btn btn-outline" onclick="openPermanentMemberDeletion('${m.id}')">Permanently delete exited client</button>`:''}
         ${canApproveClientExit() && !m.exited_at?`<button class="btn btn-outline" onclick="openMemberExit('${m.id}')">Review and approve exit</button>`:''}
         ${(state.staff.role==='admin'||can('approve_group')) && !m.exited_at && m.status==='inactive' ? `<button class="btn btn-primary" onclick="activateMemberAccount('${m.id}')">Activate member</button>` : ''}
@@ -11161,7 +11167,7 @@ function pageAccounting(){
   const filterBtns = [['today','Today'],['yesterday','Yesterday'],['week','This week'],['month','This Month'],['3months','Last 3 months'],['custom','Custom']];
 
   // === INCOME ===
-  const savingsInPeriod = state.data.savings.filter(s=>inRange(s.meeting_date||'') && countsInBalance(s));
+  const savingsInPeriod = state.data.savings.filter(s=>inRange(s.meeting_date||'') && countsInBalance(s) && !isDepositReconciliationSavings(s));
   const totalSavingsIn = savingsInPeriod.reduce((a,b)=>a+Number(b.amount||0),0);
   const repayInPeriod = state.data.repayments.filter(r=>inRange(r.meeting_date||'') && isClientRepayment(r) && countsAsCashReceived(r));
   const totalPrincipalIn = repayInPeriod.reduce((a,b)=>a+repaymentAppliedPrincipal(b),0);
@@ -12792,7 +12798,7 @@ let _excessSearch='';
 function excessStatusLabel(status){
   return ({
     pending:'Available for future instalments',
-    transferred_to_savings:'Held as loan deposit',
+    transferred_to_savings:'Transferred to savings',
     refunded:'Refunded',
     applied_to_loan:'Fully released to loan'
   })[status]||status;
@@ -12888,7 +12894,107 @@ function productDepositPageRows(){
   return view.rows;
 }
 
+
+// On-demand client balances: page-sized RPC responses; no complete-ledger refresh on dashboard entry.
+let clientDepositScreen;
+function clientDepositScreenState(){
+  if(!clientDepositScreen || clientDepositScreen.epoch!==state._accountEpoch || clientDepositScreen.staffId!==state.staff?.id){
+    clientDepositScreen={epoch:state._accountEpoch,staffId:state.staff?.id,search:'',page:0,memberId:null,detailPage:0,data:null,error:null,loading:false,sequence:0};
+  }
+  return clientDepositScreen;
+}
+function openClientDepositAccounts(memberId=null){
+  if(!canManageExcessPayments())return toast('Deposit management permission is required.','error');
+  const v=clientDepositScreenState();v.memberId=memberId?String(memberId):null;v.detailPage=0;v.page=0;v.data=null;v.error=null;v.loading=false;v.sequence++;
+  go('loan_deposits',{clientDeposits:true});
+}
+async function loadClientDepositScreen(){
+  if(!canManageExcessPayments())return;
+  const v=clientDepositScreenState();const sequence=++v.sequence;const memberId=v.memberId;
+  v.loading=true;v.error=null;
+  const isCurrent=()=>clientDepositScreen===v && v.epoch===state._accountEpoch && v.staffId===state.staff?.id && v.sequence===sequence;
+  try{
+    if(!navigator.onLine)throw new Error('Connect to the internet to verify current deposit balances.');
+    const {data,error}=await sb.rpc(memberId?'pb_client_deposit_review':'pb_client_deposit_accounts',memberId?{p_member_id:memberId,p_page:v.detailPage}:{p_search:v.search,p_page:v.page});
+    if(!isCurrent())return;
+    if(error)throw error;
+    if(!data || (memberId?!data.member:!Array.isArray(data.rows)))throw new Error('Deposit review returned an incomplete response. Please retry.');
+    v.data=data;
+  }catch(error){if(isCurrent()){v.data=null;v.error=error.message||'Could not verify client deposits.';}}
+  finally{if(isCurrent()){v.loading=false;if(state.view==='loan_deposits' && state.viewCtx?.clientDeposits)pageClientDepositAccounts();}}
+}
+function changeClientDepositPage(step){
+  const v=clientDepositScreenState();const key=v.memberId?'detailPage':'page';v[key]=Math.max(0,v[key]+step);v.data=null;v.loading=false;v.sequence++;pageClientDepositAccounts();
+}
+function searchClientDeposits(){
+  const v=clientDepositScreenState();v.search=String($('client-deposit-search')?.value||'').trim();v.page=0;v.data=null;v.loading=false;v.sequence++;pageClientDepositAccounts();
+}
+function pageClientDepositAccounts(){
+  if(!canManageExcessPayments())return;
+  const v=clientDepositScreenState();
+  if(!v.data && !v.loading && !v.error)void loadClientDepositScreen();
+  const d=v.data;
+  const header=`<div class="page-head"><div><h1>${v.memberId?'Client deposit reconciliation':'Client deposit balances'}</h1><div class="desc">Current recorded balances. Check original receipts before authorizing a transfer or refund.</div></div><button class="btn btn-outline" onclick="loadClientDepositScreen()">Refresh balances</button></div>`;
+  const navigation=`<button class="btn btn-ghost" onclick="${v.memberId?'openClientDepositAccounts()':"go('loan_deposits')"}">← ${v.memberId?'All client balances':'Deposit ledger'}</button>`;
+  if(v.loading || !d){$('page').innerHTML=header+navigation+`<div class="card card-pad">${v.error?`<p>${statementHtml(v.error)}</p><p class="muted">If the reporting setup has not yet been installed, ask your administrator to complete it.</p><button class="btn btn-outline" onclick="loadClientDepositScreen()">Retry</button>`:'Verifying balances…'}</div>`;return;}
+  const page=v.memberId?v.detailPage:v.page;
+  const pagination=`<div class="actions" style="margin:12px 0"><button class="btn btn-outline" ${page===0?'disabled':''} onclick="changeClientDepositPage(-1)">Previous</button><span>Page ${page+1} · ${d.count} records · 25 per page</span><button class="btn btn-outline" ${(page+1)*25>=d.count?'disabled':''} onclick="changeClientDepositPage(1)">Next</button></div>`;
+  if(!v.memberId){
+    $('page').innerHTML=header+navigation+`<div class="card card-pad"><form onsubmit="event.preventDefault();searchClientDeposits()" style="display:flex;gap:8px;flex-wrap:wrap"><input id="client-deposit-search" value="${statementHtml(v.search)}" placeholder="Client name, phone, ID or group" style="flex:1;min-width:180px"/><button class="btn btn-primary" type="submit">Search</button></form><p>${d.count} clients · Available recorded deposits ${KES(d.available)}</p></div>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Client</th><th>Group</th><th>Account status</th><th class="num">Loan deposits</th><th class="num">Product deposits</th><th class="num">Total available</th><th>Last receipt date</th><th></th></tr></thead><tbody>
+    ${d.rows.map(row=>`<tr><td><b>${statementHtml(row.full_name)}</b><div class="muted">${statementHtml(row.phone||'')}</div></td><td>${statementHtml(row.group_name||'—')}</td><td>${statementHtml(row.status)}</td><td class="num">${KES(Number(row.available)-Number(row.product))}</td><td class="num">${KES(row.product)}</td><td class="num"><b>${KES(row.available)}</b></td><td>${fmtDate(row.last_receipt)}</td><td><button class="btn btn-sm btn-outline" onclick="openClientDepositAccounts('${row.id}')">Review</button></td></tr>`).join('')||'<tr><td colspan="8">No matching client deposits.</td></tr>'}
+    </tbody></table></div>`+pagination;
+    return;
+  }
+  const loans=d.loan_review?.loans||[];
+  $('page').innerHTML=header+navigation+`<div class="card card-pad"><h2>${statementHtml(d.member.full_name)}</h2><div class="kpi-grid"><div class="kpi"><div class="l">Available deposits</div><div class="v">${KES(d.available)}</div></div><div class="kpi"><div class="l">Savings balance</div><div class="v">${KES(d.savings)}</div></div><div class="kpi"><div class="l">Outstanding loans</div><div class="v">${KES(d.loan_review?.outstanding)}</div></div><div class="kpi"><div class="l">Potential loan-deposit surplus</div><div class="v">${KES(d.potential_excess)}</div></div></div>${Number(d.loan_review?.overpaid||0)>0?`<div class="notice notice-warn">Loan payments above recorded loan totals: ${KES(d.loan_review.overpaid)}. Verify the original receipts and whether those amounts are already included in deposits before making any further credit.</div>`:''}<p class="muted">Surplus is an estimate until receipt and allocation checks pass. Product deposits (${KES(d.product)}) remain reserved for purchases unless an authorized manager chooses otherwise. A recorded balance does not independently verify cash received.</p></div>
+    <details class="card card-pad" style="margin-bottom:12px"><summary>Attached loans (${loans.length})</summary><div class="table-wrap"><table class="tbl"><thead><tr><th>Loan</th><th>Status</th><th>Paid</th><th>Outstanding</th><th>Due now</th></tr></thead><tbody>${loans.map(l=>`<tr><td>${statementHtml(l.asset_name)}</td><td>${statementHtml(l.status)}</td><td>${KES(l.paid)}</td><td>${KES(l.remaining)}</td><td>${KES(l.due)}</td></tr>`).join('')||'<tr><td colspan="5">No loans attached.</td></tr>'}</tbody></table></div></details>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Receipt date</th><th>Source</th><th>Original receipt</th><th>Deposit recorded</th><th>Used / settled</th><th>Available</th><th>Review findings</th><th></th></tr></thead><tbody>
+    ${(d.deposits||[]).map(row=>{
+      const issues=row.reconciliation?.issues||[];const remaining=Number(row.reconciliation?.remaining||0);
+      return `<tr><td>${fmtDate(row.payment_date)}</td><td>${statementHtml(({pre_loan_deposit:'Product deposit',scheduled_prepayment:'Loan prepayment',repayment:'Loan overpayment'})[row.source]||'Other deposit')}<div class="muted">${statementHtml(row.source==='pre_loan_deposit'&&row.status==='pending'?'Reserved for purchases':excessStatusLabel(row.status))}</div></td><td>${KES(row.original_payment_amount)}<div class="muted">${row.original_repayment_id?'Linked repayment':'Standalone deposit / credit'}</div></td><td>${KES(row.excess_amount)}</td><td>${KES(row.released_amount||0)}</td><td><b>${KES(remaining)}</b></td><td>${issues.map(issue=>`<div class="notice notice-warn">${statementHtml(issue)}</div>`).join('')}${row.reconciliation?.possible_repeat?'<div class="notice notice-warn">Similar receipt found. Check whether both payments were genuine.</div>':''}${!issues.length&&!row.reconciliation?.possible_repeat?'Recorded allocations agree.':''}<details><summary>Receipt / notes</summary>Recorded by: ${statementHtml(row.source_receipt?.recorded_by||'Not recorded on deposit')}<br>Receipt status: ${statementHtml(row.source_receipt?.status||'Standalone deposit')}<br>${statementHtml(row.source_receipt?.notes||'')}<br>${statementHtml(row.notes||'No note')}<br>${statementHtml(row.resolution_reference||'')}</details></td><td>${remaining>0&&!issues.length?`<button class="btn btn-sm btn-outline" onclick="openClientDepositSettlement('${row.id}')">Reconcile</button>`:'—'}</td></tr>`;
+    }).join('')||'<tr><td colspan="8">No deposit records.</td></tr>'}</tbody></table></div>`+pagination;
+}
+function openClientDepositSettlement(id){
+  if(!canManageExcessPayments())return;
+  const v=clientDepositScreenState(),d=v.data;
+  const row=d?.deposits?.find(r=>String(r.id)===String(id));
+  if(!row || row.status!=='pending' || row.reconciliation?.issues?.length)return;
+  const available=Number(row.reconciliation?.remaining||0);if(!(available>0))return;
+  const limit=row.source==='pre_loan_deposit'?available:Math.min(available,Number(d.potential_excess||0));
+  if(!(limit>0))return toast('These loan deposits are still reserved for outstanding loans. Settle or correct the loans first.','info');
+  const requestId=crypto.randomUUID(),epoch=state._accountEpoch,staffId=state.staff?.id;let submitting=false;
+  modal({title:'Reconcile client deposit',body:`<p><b>${statementHtml(d.member.full_name)}</b> · Available ${KES(available)}</p><div class="notice notice-warn">This moves existing money. A refund records money you have actually returned; it does not send a payment. Scheduled deposits needed to cover loans cannot be withdrawn.</div>
+    <div class="field"><label>Action</label><select id="client-deposit-action"><option value="savings">Transfer to savings</option><option value="refund">Record refund already paid</option></select></div>
+    <div class="field"><label>Amount (KES)</label><input id="client-deposit-amount" type="number" min="0.01" step="0.01" max="${limit}" value="${limit.toFixed(2)}"/></div>
+    <div class="field"><label>Approval / actual refund transaction reference *</label><input id="client-deposit-reference"/></div>
+    <div class="field"><label>Reconciliation reason *</label><textarea id="client-deposit-note"></textarea></div>
+    <label><input type="checkbox" id="client-deposit-verified"/> I checked the original receipt, any similar entries and the client's settlement instructions.</label>`,actions:[{label:'Cancel',onClick:closeModal},{label:'Confirm reconciliation',cls:'btn-primary',onClick:async()=>{
+      if(submitting)return;submitting=true;
+      try{
+        const amount=Number($('client-deposit-amount')?.value),action=$('client-deposit-action')?.value;
+        const reference=$('client-deposit-reference')?.value?.trim(),note=$('client-deposit-note')?.value?.trim(),verified=$('client-deposit-verified')?.checked;
+        if(!(amount>0)||amount>limit||Math.abs(amount*100-Math.round(amount*100))>1e-6||!['savings','refund'].includes(action)||!reference||!note||!verified)return toast('Enter an amount, reference and reason, and confirm the receipt review.','error');
+        if(!(await ensureFreshToken()) || epoch!==state._accountEpoch || staffId!==state.staff?.id)return;
+        const {data,error}=await sb.rpc('pb_reconcile_client_deposit',{p_deposit_id:String(id),p_action:action,p_amount:amount,p_expected_remaining:available,p_reference:reference,p_note:note,p_request_id:requestId,p_verified:true});
+        if(epoch!==state._accountEpoch || staffId!==state.staff?.id)return;
+        if(error)return toast(error.message,'error');
+        closeModal();v.data=null;v.error=null;
+        // Refresh only this client's rows; a page visit never downloads the full ledger.
+        const results=await Promise.allSettled([refreshExcessRelatedData({memberIds:[d.member.id]}),fetchBusinessRowsByIds('pb_savings','member_id',[d.member.id])]);
+        if(epoch!==state._accountEpoch || staffId!==state.staff?.id)return;
+        const savingResult=results[1];
+        if(savingResult.status==='fulfilled'&&!savingResult.value.error)state.data.savings=mergeFreshRows(state.data.savings,savingResult.value.data);
+        await loadClientDepositScreen();
+        toast(results.some(r=>r.status==='rejected')||savingResult.status==='fulfilled'&&savingResult.value.error?'Reconciliation saved. Some cached figures could not refresh; use Refresh balances.':`Reconciliation saved. Deposit remaining ${KES(data.remaining)}.`,'success');
+      }catch(error){toast(error.message||'Could not confirm the result. Refresh balances before trying again.','error');}
+      finally{submitting=false;}
+    }}]});
+}
+
 function pageExcessPayments(){
+  if(canManageExcessPayments() && state.viewCtx?.clientDeposits){pageClientDepositAccounts();return;}
+
   if(!canView('loan_deposits')){
     $('page').innerHTML='<div class="card card-pad"><h3>Access restricted</h3><p class="muted">Only administrators and specifically authorised staff can manage excess payments.</p></div>';
     return;
@@ -12924,7 +13030,7 @@ function pageExcessPayments(){
   $('page').innerHTML=`
     <div class="page-head">
       <div><h1>Loan Deposits &amp; Product Deposits</h1><div class="desc">Scheduled loan deposits pay due instalments automatically. Product deposits stay reserved for purchases unless management authorizes a transfer to an existing loan. Savings are separate.</div></div>
-      <button class="btn btn-outline" onclick="refreshExcessPaymentsPage()">Refresh</button>
+      <div class="actions">${canManageExcessPayments()?'<button class="btn btn-primary" onclick="openClientDepositAccounts()">Client balances &amp; reconciliation</button>':''}<button class="btn btn-outline" onclick="refreshExcessPaymentsPage()">Refresh</button></div>
     </div>
     <div class="kpi-grid" style="margin-bottom:14px">
       <div class="kpi"><div class="l">Available deposits</div><div class="v" style="color:var(--warning)">${KES(pending.reduce((sum,row)=>sum+Math.max(0,Number(row.excess_amount||0)-Number(row.released_amount||0)),0))}</div><div class="d">${pending.length} deposit${pending.length===1?'':'s'}</div></div>
@@ -13043,25 +13149,10 @@ function openProductDepositTransfer(id){
 }
 
 function openExcessRefund(id){
-  const row=(state.data.excessPayments||[]).find(x=>x.id===id);
-  const member=state.data.members.find(m=>String(m.id)===String(row?.member_id));
-  if(!row) return;
-  modal({
-    title:'Record loan deposit refund',
-    body:`<div class="card card-pad" style="background:var(--surface-2);margin-bottom:14px"><b>${statementHtml(member?.full_name||'Member')}</b><br><span class="muted">Refund amount: ${KES(row.excess_amount)}</span></div>
-      <div class="field"><label>Refund reference *</label><input id="excess-refund-reference" placeholder="Receipt, transaction or voucher number" /></div>
-      <div class="field"><label>Note (optional)</label><textarea id="excess-refund-note" rows="3" placeholder="How the refund was made"></textarea></div>`,
-    actions:[{label:'Cancel',cls:'btn-outline',onClick:closeModal},{label:'Mark refunded',cls:'btn-primary',onClick:async()=>{
-      if(!(await ensureFreshToken())) return;
-      const reference=$('excess-refund-reference')?.value?.trim();
-      const note=$('excess-refund-note')?.value?.trim()||null;
-      if(!reference) return toast('Enter the refund reference.','error');
-      const {error}=await sb.rpc('pb_resolve_excess_as_refund',{p_excess_id:id,p_reference:reference,p_note:note});
-      if(error) return toast(error.message,'error');
-      audit('excess_refunded','pb_excess_payments',id,null,{amount:row.excess_amount,reference});
-      closeModal(); await refreshExcessRelatedData(); render(); toast('Excess payment marked as refunded.','success');
-    }}]
-  });
+  const row=(state.data.excessPayments||[]).find(x=>String(x.id)===String(id));
+  if(!row||!canManageExcessPayments())return;
+  openClientDepositAccounts(row.member_id);
+  toast('Review the current balance, then choose Reconcile to record a refund.','info');
 }
 
 function openExcessToLoan(id){
