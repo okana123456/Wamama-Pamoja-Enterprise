@@ -45,6 +45,8 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await assert.rejects(db.exec('update pb_savings set amount=1'),/cannot be edited/);
  await assert.rejects(settle(id(30),'savings',51,200),/different instructions/);
  assert.equal((await review()).deposits.find(r=>r.id===id(30)).reconciliation.issues.length,0,'partial settlement included in allocations');
+ await db.exec(`update pb_loans set total_payable=100.001771300448 where id='${id(10)}'`);
+ assert.equal((await review()).loan_review.outstanding,0,'fractions below half a cent do not reserve a whole cent');
  let refunded=await settle(id(30),'refund',150,150,'reconcile-test-0002');assert.equal(refunded.remaining,0);
  assert.equal((await review()).available,500);assert.equal((await review()).savings,50);
  assert.equal((await db.query('select pb_officer_book_activity(current_date,current_date) r')).rows[0].r.savings,0,'internal savings credits are not fresh cash mobilization');

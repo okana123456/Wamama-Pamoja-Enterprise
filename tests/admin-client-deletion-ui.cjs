@@ -1,0 +1,30 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),code=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+const page={style:{},classList:{toggle(){},add(){},remove(){}}};const fields={page};
+const box={WamamaFinance:require('../financial-rules.js'),console,Intl,Date,URL,Map,Set,Promise,AbortController,window:{addEventListener(){}},document:{addEventListener(){},getElementById:id=>fields[id]||page,querySelector(){return null},documentElement:page},navigator:{onLine:true},localStorage:{getItem(){return null},setItem(){},removeItem(){}},sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},setInterval(){},setTimeout(){return 1},clearTimeout(){},requestAnimationFrame(){},crypto:{randomUUID:()=> 'fixed-test-request-0001'},supabase:{createClient(){return {auth:{onAuthStateChange(){}}}}}};
+vm.createContext(box);vm.runInContext(code.slice(0,code.indexOf('(async function boot(){')),box);const run=s=>vm.runInContext(s,box);
+
+(async()=>{
+ run(`state.staff={id:'admin',business_id:'biz',role:'admin'};state._accountEpoch=10;state.view='members';globalThis.calls=[];globalThis.dialog=null;globalThis.messages=[];
+ crypto.randomUUID=()=> 'admin-delete-request-test-001';ensureFreshToken=async()=>true;modal=o=>dialog=o;toast=m=>messages.push(m);closeModal=()=>{};render=()=>{};
+ globalThis.review={eligible:true,member_id:'client',client_name:'Client <A>',snapshot_hash:'snapshot1',savings_balance:700,remaining_deposits:900,outstanding_loans:300,deleted_ids:{'public.pb_members':['client'],'public.pb_loans':['loan']}};
+ sb.rpc=async(name,args)=>{calls.push({name,args});return {data:review,error:null}};`);
+ await run("openAdminClientDeletion('client')");
+ assert.equal(run('calls[0].name'),'pb_admin_delete_client');assert.equal(run('dialog.actions.length'),2);
+ assert.match(run('dialog.body'),/Client &lt;A&gt;/);assert.match(run('dialog.body'),/700/);assert.match(run('dialog.body'),/900/);assert.match(run('dialog.body'),/300/);
+ assert.doesNotMatch(run('dialog.body'),/type DELETE|checkbox|Download the client records/i);
+ run(`globalThis.completeDelete=null;globalThis.refreshes=[];sb.rpc=(name,args)=>{calls.push({name,args});return new Promise(resolve=>completeDelete=resolve)};
+ refreshAfterMemberDeletions=async(reviews,epoch,staff)=>{refreshes.push({reviews,epoch,staff});state._accountEpoch++;return true};`);
+ const first=run('dialog.actions[1].onClick()');await Promise.resolve();await run('dialog.actions[1].onClick()');assert.equal(run('calls.length'),2,'one delete despite double click');
+ assert.equal(run('calls[1].args.p_confirm'),true);assert.equal(run('calls[1].args.p_expected_hash'),'snapshot1');
+ assert.equal(run('calls[1].args.p_export_confirmed'),undefined,'no fabricated export confirmation');
+ run(`completeDelete({data:{deleted:true,deleted_ids:review.deleted_ids},error:null})`);await first;
+ assert.equal(run('refreshes.length'),1);assert.equal(run("refreshes[0].reviews[0].deleted_ids['public.pb_members'][0]"),'client');
+ assert.equal(run('state.viewCtx.memberStatus'),'inactive_or_exited');
+ run(`state.staff.role='loan_officer';calls=[]`);await run("openAdminClientDeletion('client')");assert.equal(run('calls.length'),0);
+ run(`state.staff.role='admin';sb.rpc=()=>new Promise(resolve=>completeDelete=resolve);dialog=null`);
+ const waiting=run("openAdminClientDeletion('client')");await Promise.resolve();run(`state._accountEpoch++;completeDelete({data:review,error:null})`);await waiting;assert.equal(run('dialog'),null,'ignore old-account preview');
+ assert.match(html,/onclick="openAdminClientDeletion\('\$\{m.id\}'\)">Delete client/);
+ assert.match(html,/Inactive clients<\/button>/);
+ console.log('PASS: visible delete action, admin gate, one impact confirmation, no export/typing requirements, escaped identity, balance disclosure, double-submit protection, snapshot/request binding, ID-based cache cleanup and session isolation.');
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -30,9 +30,9 @@ returns jsonb language sql stable security invoker set search_path=pg_catalog,pu
  greatest(0,least(l.total_payable,greatest(0,floor(((now() at time zone 'Africa/Nairobi')::date-l.start_date::date)/7.0)+1)*coalesce(l.weekly_installment,0))-coalesce(p.amount,0)) due
  from public.pb_loans l left join paid p on p.loan_id=l.id::text where l.business_id::text=p_biz and l.member_id::text=p_member
  and lower(coalesce(l.status,'')) not in ('cancelled','rejected','voided','removed','returned'))
- select jsonb_build_object('outstanding',coalesce(sum(remaining),0),'due',coalesce(sum(due),0),
- 'overpaid',coalesce(sum(greatest(0,paid-coalesce(total_payable,0))),0),'unresolved_loans',count(*) filter(where status not in ('active','completed') or total_payable is null or total_payable<0),
- 'loans',coalesce(jsonb_agg(jsonb_build_object('id',id,'asset_name',asset_name,'status',status,'paid',paid,'total_payable',total_payable,'remaining',remaining,'overpaid',greatest(0,paid-coalesce(total_payable,0)),'due',due) order by start_date),'[]'::jsonb)) from loans
+ select jsonb_build_object('outstanding',coalesce(sum(round(remaining,2)),0),'due',coalesce(sum(round(due,2)),0),
+ 'overpaid',coalesce(sum(round(greatest(0,paid-coalesce(total_payable,0)),2)),0),'unresolved_loans',count(*) filter(where status not in ('active','completed') or total_payable is null or total_payable<0),
+ 'loans',coalesce(jsonb_agg(jsonb_build_object('id',id,'asset_name',asset_name,'status',status,'paid',paid,'total_payable',total_payable,'remaining',round(remaining,2),'overpaid',round(greatest(0,paid-coalesce(total_payable,0)),2),'due',round(due,2)) order by start_date),'[]'::jsonb)) from loans
 $$;
 create or replace function wamama_reconciliation_private.deposit_check(p_dep public.pb_excess_payments)
 returns jsonb language plpgsql stable security invoker set search_path=pg_catalog,public,pg_temp as $$
