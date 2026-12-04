@@ -859,7 +859,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261204-client-delete-menu';
+const APP_RELEASE='20261204-loan-restructure-pricing';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -7269,139 +7269,105 @@ function openLoanTransfer(l){
     ]
   });
 }
-function openLoanRestructure(l){
-  const paid       = loanPaid(l.id);
-  const outstanding = loanFinancialMetrics(l).outstandingPI;
-  const weeksLeft  = Number(l.weekly_installment) > 0 ? Math.ceil(outstanding / Number(l.weekly_installment)) : 0;
 
-  modal({
-    title: 'Restructure Loan — ' + (state.data.members.find(m=>m.id===l.member_id)?.full_name||l.asset_name),
-    body: `
-      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:13px">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><span class="muted">Original principal</span><br><b>${KES(l.loan_value)}</b></div>
-          <div><span class="muted">Total payable</span><br><b>${KES(l.total_payable)}</b></div>
-          <div><span class="muted">Amount paid so far</span><br><b style="color:var(--success)">${KES(paid)}</b></div>
-          <div><span class="muted">Outstanding balance</span><br><b style="color:var(--danger)">${KES(outstanding)}</b></div>
-          <div><span class="muted">Current weekly</span><br><b>${KES(l.weekly_installment)}</b></div>
-          <div><span class="muted">Weeks remaining (est.)</span><br><b>${weeksLeft} wks</b></div>
-        </div>
-      </div>
-      <div class="field">
-        <label>Restructure method</label>
-        <select id="lr-method" onchange="lrUpdatePreview()">
-          <option value="weekly">Change weekly installment (term adjusts automatically)</option>
-          <option value="term">Change loan term in weeks (installment adjusts automatically)</option>
-          <option value="both">Set both weekly installment AND new term</option>
-        </select>
-      </div>
-      <div class="grid-2">
-        <div class="field" id="lr-weekly-wrap">
-          <label>New weekly installment (KES)</label>
-          <input type="number" id="lr-weekly" min="1" value="${l.weekly_installment}" oninput="lrUpdatePreview()" />
-        </div>
-        <div class="field" id="lr-term-wrap" style="display:none">
-          <label>New loan term (weeks)</label>
-          <input type="number" id="lr-term" min="1" max="96" value="${weeksLeft}" oninput="lrUpdatePreview()" />
-        </div>
-      </div>
-      <div class="field">
-        <label>First repayment start date</label>
-        <input type="date" id="lr-date" value="${(l.start_date||todayISO()).slice(0,10)}" onchange="lrUpdatePreview()" />
-        <div class="muted" style="font-size:12px;margin-top:4px">Use this to correct a wrong repayment date. Example: if the loan was issued on 21 July, the first repayment start date can be 28 July.</div>
-      </div>
-      <div class="field">
-        <label>Reason for restructure</label>
-        <textarea id="lr-reason" rows="2" placeholder="e.g. Client requested shorter term — will pay KES X per week..."></textarea>
-      </div>
-      <div id="lr-preview" style="background:var(--primary-50);border:1px solid var(--primary);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;margin-top:4px"></div>
-    `,
-    actions: [
-      { label: 'Cancel', cls: 'btn-outline', onClick: closeModal },
-      { label: 'Apply restructure', cls: 'btn-primary', onClick: async () => {
-        const method     = document.getElementById('lr-method').value;
-        const newWeekly  = Number(document.getElementById('lr-weekly').value)||0;
-        const newTerm    = parseInt(document.getElementById('lr-term').value)||0;
-        const effectDate = document.getElementById('lr-date').value;
-        const reason     = (document.getElementById('lr-reason').value||'').trim();
-
-        if(!effectDate) return toast('Please set the first repayment start date.','error');
-
-        let finalWeekly, finalWeeks;
-        if(method === 'weekly'){
-          if(!newWeekly) return toast('Enter a valid weekly amount.','error');
-          finalWeekly = newWeekly;
-          finalWeeks  = Math.ceil(outstanding / finalWeekly);
-        } else if(method === 'term'){
-          if(!newTerm) return toast('Enter a valid number of weeks.','error');
-          finalWeeks  = newTerm;
-          finalWeekly = Math.round((outstanding / finalWeeks) * 100) / 100;
-        } else {
-          if(!newWeekly || !newTerm) return toast('Enter both weekly amount and term.','error');
-          finalWeekly = newWeekly;
-          finalWeeks  = newTerm;
-        }
-
-        if(finalWeeks > 96) return toast('Maximum restructured term is 96 weeks.','error');
-
-        const endDate = new Date(effectDate);
-        endDate.setDate(endDate.getDate() + 7 * finalWeeks);
-
-        if(!(await ensureFreshToken())) return;
-        const before = { weekly: l.weekly_installment, start_date: l.start_date, end: l.expected_end_date };
-        const upd = { start_date: effectDate, weekly_installment: finalWeekly, expected_end_date: endDate.toISOString().slice(0,10) };
-        const { error } = await sb.from('pb_loans').update(upd).eq('id', l.id);
-        if(error) return toast('Failed: '+error.message,'error');
-        Object.assign(l, upd);
-        audit('loan_restructure','pb_loans',l.id,
-          before,
-          { start_date: effectDate, weekly: finalWeekly, weeks: finalWeeks, end: upd.expected_end_date, reason }
-        );
-        closeModal(); refreshVisiblePage(renderPage);
-        toast(`Loan restructured — new weekly: ${KES(finalWeekly)} for ${finalWeeks} weeks, ending ${fmtDate(upd.expected_end_date)}.`,'success');
-      }}
-    ]
-  });
-
-  // Show preview on load
-  setTimeout(lrUpdatePreview, 40);
+let loanRestructureSession=null,loanRestructureSequence=0;
+function calculateLoanRestructure(context,{method,weekly,weeks,startDate}){
+  const money=n=>Math.round((Number(n)+Number.EPSILON)*100)/100;
+  const loan=context.loan,paid=money(context.paid),principal=money(loan.loan_value),rate=Number(context.monthly_rate);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate||'')||!Number.isFinite(Date.parse(startDate+'T00:00:00Z'))||new Date(startDate+'T00:00:00Z').toISOString().slice(0,10)!==startDate)throw Error('Set a valid first repayment date.');
+  if(!['weekly','term','both','reprice_weekly','reprice_term'].includes(method))throw Error('Choose a correction method.');
+  if(['weekly','both','reprice_weekly'].includes(method)&&(!Number.isFinite(weekly)||weekly<=0||Math.abs(weekly*100-Math.round(weekly*100))>1e-6))throw Error('Enter a positive weekly amount with at most two decimals.');
+  if(['term','both','reprice_term'].includes(method)&&(!Number.isInteger(weeks)||weeks<1||weeks>96))throw Error('The full loan term must be 1 to 96 whole weeks.');
+  let total=money(loan.total_payable),finalWeekly=weekly,fullWeeks=weeks;
+  const repricing=method.startsWith('reprice_');
+  if(!(total>0))throw Error('The original loan total needs review.');
+  if(repricing){
+    if(!context.can_reprice)throw Error('Administrator, CEO or branch manager permission is required to correct pricing.');
+    if(!(principal>0)||!Number.isFinite(rate)||rate<0||rate>100)throw Error('Principal or interest setting needs review.');
+    const quote=n=>money(principal+money(principal*.06)+money(principal*rate/100*n/4));
+    if(method==='reprice_weekly'){
+      fullWeeks=0;
+      for(let n=1;n<=96;n++){if(quote(n)<=weekly*n+1e-8){fullWeeks=n;total=quote(n);break;}}
+      if(!fullWeeks)throw Error('This weekly amount cannot repay the standard-priced loan within 96 weeks.');
+    }else{total=quote(fullWeeks);finalWeekly=Math.ceil(total*100/fullWeeks-1e-8)/100;}
+  }else if(method==='term'){finalWeekly=Math.ceil(total*100/fullWeeks-1e-8)/100;}
+  else{fullWeeks=Math.ceil(Math.round(total*100)/Math.round(weekly*100));if(method==='both'&&fullWeeks!==weeks)throw Error(`${KES(weekly)} for ${weeks} weeks does not cover the recorded total ${KES(total)}. Change weekly only to calculate the term, or choose a pricing correction.`);}
+  if(fullWeeks<1||fullWeeks>96)throw Error('The resulting full term exceeds 96 weeks.');
+  const finalPayment=money(total-finalWeekly*(fullWeeks-1));
+  if(!(finalPayment>0)||finalPayment>finalWeekly)throw Error('Choose a shorter term for these weekly payments.');
+  if(total+.005<paid)throw Error('The corrected total is below payments already credited. Reconcile the overpayment separately.');
+  const end=new Date(startDate+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+7*(fullWeeks-1));
+  return {total,paid,outstanding:money(Math.max(0,total-paid)),weekly:finalWeekly,weeks:fullWeeks,finalPayment,end:end.toISOString().slice(0,10),remainingPayments:Math.ceil(Math.round(Math.max(0,total-paid)*100)/Math.round(finalWeekly*100)),repricing};
 }
-
+async function openLoanRestructure(l){
+  const sequence=++loanRestructureSequence,epoch=state._accountEpoch,staffId=state.staff?.id;
+  if(!(await ensureFreshToken()))return;
+  const current=()=>epoch===state._accountEpoch&&staffId===state.staff?.id&&sequence===loanRestructureSequence;
+  let context;
+  try{
+    const {data,error}=await sb.rpc('pb_restructure_loan',{p_loan_id:String(l.id)});
+    if(!current())return;
+    if(error)return toast('Could not verify the loan. '+error.message,'error');
+    if(!data?.loan||!data.snapshot_hash)return toast('Loan correction data is incomplete. Refresh and retry.','error');
+    context=data;
+  }catch(error){return toast(error.message||'Could not verify the loan.','error');}
+  const loan=context.loan;
+  const fullWeeks=Number(loan.agreed_term_weeks)||Math.ceil(Number(loan.total_payable)/Number(loan.weekly_installment));
+  const c={context,epoch,staffId,sequence,requestId:crypto.randomUUID(),submitting:false};loanRestructureSession=c;
+  modal({title:'Restructure / correct loan — '+(state.data.members.find(m=>String(m.id)===String(loan.member_id))?.full_name||loan.asset_name),body:`
+    <div class="card card-pad" style="background:var(--surface-2);margin-bottom:14px"><div class="grid-2">
+      <div>Financed principal<br><b>${KES(loan.loan_value)}</b></div><div>Current total payable<br><b>${KES(loan.total_payable)}</b></div>
+      <div>Payments already credited<br><b>${KES(context.paid)}</b></div><div>Current outstanding<br><b>${KES(Math.max(0,Number(loan.total_payable)-Number(context.paid)))}</b></div></div></div>
+    <div class="field"><label>What needs correcting?</label><select id="lr-method" onchange="lrUpdatePreview()">
+      <option value="weekly">Change weekly amount only — keep total owed</option>
+      <option value="term">Change full term only — keep total owed</option>
+      <option value="both">Set weekly amount and full term — keep total owed</option>
+      ${context.can_reprice?'<option value="reprice_weekly">Correct original weekly amount AND recalculate total</option><option value="reprice_term">Correct original full term AND recalculate total</option>':''}
+    </select></div>
+    <div class="notice notice-info">Changing the payment schedule alone keeps the total owed. If the original weekly amount or term was entered incorrectly, choose a recalculation option. Standard pricing uses the financed principal, ${Number(context.monthly_rate)}% monthly flat interest (4 weeks per month) and a one-time 6% charge. Existing payments remain credited.</div>
+    <div class="grid-2"><div class="field" id="lr-weekly-wrap"><label>Weekly installment (KES)</label><input id="lr-weekly" type="number" min="0.01" step="0.01" value="${Number(loan.weekly_installment)}" oninput="lrUpdatePreview()"/></div>
+    <div class="field" id="lr-term-wrap"><label>Full loan term (weeks)</label><input id="lr-term" type="number" min="1" max="96" step="1" value="${fullWeeks}" oninput="lrUpdatePreview()"/><small>Includes the original schedule, not only weeks remaining.</small></div></div>
+    <div id="lr-preview" class="notice notice-info" style="background:var(--primary-50);border:1px solid var(--primary);border-radius:var(--radius-sm);padding:12px;margin:12px 0"></div>
+    <div class="field"><label>First repayment date of the full schedule</label><input id="lr-date" type="date" value="${String(loan.start_date||todayISO()).slice(0,10)}" onchange="lrUpdatePreview()"/></div>
+    <div class="field"><label>Reason for correction *</label><textarea id="lr-reason" rows="2" placeholder="Explain the original error or the agreed schedule change"></textarea></div>
+  `,actions:[{label:'Cancel',onClick:closeModal},{label:'Apply correction',cls:'btn-primary',onClick:async()=>{
+    if(c.submitting||loanRestructureSession!==c)return;c.submitting=true;
+    try{
+      const method=$('lr-method')?.value,weekly=Number($('lr-weekly')?.value),weeks=Number($('lr-term')?.value),startDate=$('lr-date')?.value;
+      const quote=calculateLoanRestructure(context,{method,weekly,weeks,startDate});
+      const reason=$('lr-reason')?.value?.trim();if(!reason||reason.length<5)return toast('Enter a reason of at least five characters.','error');
+      if(!(await ensureFreshToken())||!current())return;
+      const args={p_loan_id:String(loan.id),p_method:method,p_weekly:['weekly','both','reprice_weekly'].includes(method)?weekly:null,p_weeks:['term','both','reprice_term'].includes(method)?weeks:null,p_start_date:startDate,p_reason:reason,p_expected_hash:context.snapshot_hash,p_request_id:c.requestId,p_apply:true};
+      const {data,error}=await sb.rpc('pb_restructure_loan',args);
+      if(!current())return;
+      if(error)return toast(error.message,'error');
+      if(!data?.applied||!data.loan)return toast('Correction was not confirmed. Reopen the loan and verify before retrying.','error');
+      Object.assign(l,data.loan);state.data.loans=mergeFreshRows(state.data.loans,[data.loan]);cacheDataKey('loans',state.data.loans);
+      state._portfolioDataVerified=false;
+      // Wait out a pre-write snapshot, then verify the corrected loan, not an older in-flight result.
+      if(financialRefreshPromise)await financialRefreshPromise.catch(()=>false);
+      if(!current())return;
+      const verified=await refreshFinancialSnapshot([loan.id]);
+      if(!current())return;
+      invalidateCollectionComplianceCache();
+      audit('loan_restructure','pb_loans',loan.id,{total_payable:loan.total_payable,weekly_installment:loan.weekly_installment},{...data.loan,reason});
+      closeModal();refreshVisiblePage(renderPage);
+      toast(verified?`Correction saved: total ${KES(data.total_payable)}, credited ${KES(data.paid)}, outstanding ${KES(data.outstanding)}, weekly ${KES(data.weekly_installment)}.`:'Correction saved. Refresh balances to verify the latest figures.',verified?'success':'warn');
+    }catch(error){toast(error.message||'Could not confirm the correction. Reopen the loan before retrying.','error');}
+    finally{c.submitting=false;}
+  }}]});
+  setTimeout(()=>{if(loanRestructureSession===c)lrUpdatePreview();},40);
+}
 function lrUpdatePreview(){
-  const method    = document.getElementById('lr-method')?.value;
-  const weeklyWrap = document.getElementById('lr-weekly-wrap');
-  const termWrap   = document.getElementById('lr-term-wrap');
-  const preview    = document.getElementById('lr-preview');
-  if(!method || !preview) return;
-
-  // Show/hide fields based on method
-  if(weeklyWrap) weeklyWrap.style.display = method==='term' ? 'none' : '';
-  if(termWrap)   termWrap.style.display   = method==='weekly' ? 'none' : '';
-
-  const newWeekly = Number(document.getElementById('lr-weekly')?.value)||0;
-  const newTerm   = parseInt(document.getElementById('lr-term')?.value)||0;
-  const effectDate = document.getElementById('lr-date')?.value;
-
-  // Get outstanding from the loan currently being restructured
-  const loanId = Object.keys(state.data.loans.reduce((a,l)=>(a[l.id]=1,a),{})).find(id=>{
-    const l = state.data.loans.find(x=>x.id===id);
-    return l && document.querySelector('.modal-head')?.textContent?.includes(l.asset_name);
-  });
-  // Simpler: re-read from last opened loan via closure isn't available here
-  // so just show calculated values from inputs
-  if(method==='weekly' && newWeekly > 0){
-    const endDate = new Date(effectDate||todayISO());
-    endDate.setDate(endDate.getDate() + 7 * Math.ceil(999999/newWeekly)); // placeholder
-    preview.innerHTML = `New weekly: <b>${KES(newWeekly)}</b> · Term will be recalculated from outstanding balance`;
-  } else if(method==='term' && newTerm > 0){
-    preview.innerHTML = `New term: <b>${newTerm} weeks</b> · Weekly installment will be recalculated from outstanding balance`;
-  } else if(method==='both' && newWeekly > 0 && newTerm > 0){
-    const endDate = new Date(effectDate||todayISO());
-    endDate.setDate(endDate.getDate() + 7 * newTerm);
-    preview.innerHTML = `New weekly: <b>${KES(newWeekly)}</b> · New term: <b>${newTerm} weeks</b> · Ends: <b>${fmtDate(endDate.toISOString().slice(0,10))}</b>`;
-  } else {
-    preview.innerHTML = '<span style="color:var(--text-muted)">Enter values above to see a preview.</span>';
-  }
+  const c=loanRestructureSession,preview=$('lr-preview');if(!c||!preview)return;
+  const method=$('lr-method')?.value,weekly=Number($('lr-weekly')?.value),weeks=Number($('lr-term')?.value),startDate=$('lr-date')?.value;
+  const weeklyWrap=$('lr-weekly-wrap'),termWrap=$('lr-term-wrap');
+  if(weeklyWrap)weeklyWrap.style.display=['term','reprice_term'].includes(method)?'none':'';
+  if(termWrap)termWrap.style.display=['weekly','reprice_weekly'].includes(method)?'none':'';
+  try{
+    const q=calculateLoanRestructure(c.context,{method,weekly,weeks,startDate});
+    preview.innerHTML=`<b>${q.repricing?'Pricing correction — total recalculated':'Schedule change — total unchanged'}</b><br>Total payable: <b>${KES(q.total)}</b> · Payments credited: <b>${KES(q.paid)}</b><br>New outstanding: <b>${KES(q.outstanding)}</b><br>Weekly: <b>${KES(q.weekly)}</b> · Full term: <b>${q.weeks} weeks</b> · Remaining payments: <b>${q.remainingPayments}</b><br>Final installment: ${KES(q.finalPayment)} · Schedule ends: ${fmtDate(q.end)}`;
+  }catch(error){preview.innerHTML=`<span style="color:var(--danger)">${statementHtml(error.message)}</span>`;}
 }
 function showLoanSchedule(l){
   const sched = storedLoanSchedule(l);
