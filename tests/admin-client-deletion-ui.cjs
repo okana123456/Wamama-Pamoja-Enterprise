@@ -24,7 +24,10 @@ vm.createContext(box);vm.runInContext(code.slice(0,code.indexOf('(async function
  run(`state.staff.role='loan_officer';calls=[]`);await run("openAdminClientDeletion('client')");assert.equal(run('calls.length'),0);
  run(`state.staff.role='admin';sb.rpc=()=>new Promise(resolve=>completeDelete=resolve);dialog=null`);
  const waiting=run("openAdminClientDeletion('client')");await Promise.resolve();run(`state._accountEpoch++;completeDelete({data:review,error:null})`);await waiting;assert.equal(run('dialog'),null,'ignore old-account preview');
- assert.match(html,/onclick="openAdminClientDeletion\('\$\{m.id\}'\)">Delete client/);
+ assert.doesNotMatch(html,/onclick="openAdminClientDeletion\('\$\{m.id\}'\)">Delete client/);
+ assert.match(html,/label:'Delete client permanently',danger:true,onClick:\(\)=>openAdminClientDeletion\(id\)/);
+ assert.match(html,/aria-label="Client actions" onclick="memberActions/);
+ assert.match(run('dialog')?.body||html,/existing exports, private audit records and separate backups/);
  assert.match(html,/Inactive clients<\/button>/);
  console.log('PASS: visible delete action, admin gate, one impact confirmation, no export/typing requirements, escaped identity, balance disclosure, double-submit protection, snapshot/request binding, ID-based cache cleanup and session isolation.');
 })().catch(e=>{console.error(e);process.exit(1)});
