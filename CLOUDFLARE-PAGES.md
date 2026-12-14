@@ -58,3 +58,18 @@ checks. Verify root, manifest, both PNG icons and service worker on Pages, and
 that SQL/private paths return 404. Confirm both live releases and the Pages
 deployment commit. Authenticated screens require signing in at the new origin;
 real financial writes need an approved test account/workflow.
+
+## Startup performance
+
+Cold history downloads use four disjoint UUID ranges per ledger and a global
+four-request limit. Range boundaries are inclusive below/exclusive above, with
+keyset pagination within each range. All partitions must succeed before a ledger
+is accepted. Existing delta-cache synchronization remains in place for later
+visits. No data is skipped, no financial totals are fabricated, and no SQL or
+business records are changed by this optimization.
+
+Independent operational tables load after the core portfolio alongside the
+histories. Completed savings can be displayed on the admin dashboard before
+repayments finish, but transaction actions retain the full verification guard.
+This reduces avoidable waiting; it does not make a cold transfer instant or
+reduce the total history bytes transferred on a first visit.

@@ -51,7 +51,7 @@ const run=s=>vm.runInContext(s,sandbox),tick=()=>new Promise(resolve=>setImmedia
  let verifyCalled=false,releaseAux;
  const aux=new Promise(resolve=>{releaseAux=resolve});
  sandbox.fetchStages=async tables=>{
-   if(tables.includes('pb_guarantors')){assert.equal(verifyCalled,true,'verified dashboard precedes independent auxiliary history');await aux;}
+   if(tables.includes('pb_guarantors')){assert.equal(verifyCalled,false,'independent tabs begin before full-ledger verification');await aux;}
    return tables.map(()=>({data:[],error:null}));
  };
  sandbox.verify=async()=>{verifyCalled=true;return true;};
@@ -66,5 +66,5 @@ const run=s=>vm.runInContext(s,sandbox),tick=()=>new Promise(resolve=>setImmedia
  run("state.view='purchases';renderPage()");assert.match(page.innerHTML,/Loading this section/);
  releaseAux();await loading;assert.equal(run('state._dataTablesLoading.size'),0);
  run("state._dataTableErrors.add('pb_purchases');renderPage()");assert.match(page.innerHTML,/Records could not be verified/);
- console.log('Export tools lazy-load once, retry failures, cancel after account switches; verified dashboard precedes auxiliary tabs; incomplete/error tabs are guarded.');
+ console.log('Export tools lazy-load once, retry failures, cancel after account switches; independent tabs start alongside history; incomplete/error tabs are guarded.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

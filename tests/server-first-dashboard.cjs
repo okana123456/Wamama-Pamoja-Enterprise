@@ -67,6 +67,13 @@ assert.match(page(),/Savings recorded<\/div><div class="v"><span class="muted"[^
 assert.match(page(),/provisional-figures-notice/);
 run(`state._dashboardOfficerFilter=''`);
 
+// Complete savings can appear while repayment history is still pending.
+run("state.data.savings=[{id:'early-savings',member_id:'m1',group_id:'g1',recorded_by:'o1',amount:250,status:'approved',meeting_date:todayISO()}];state._dashboardSavingsVerified=true;pageDashboard()");
+assert.match(page(),/Savings collected<\/div><div class="v">KES\s*250/);
+assert.equal(run('state._portfolioDataVerified'),false,'showing complete savings does not authorize financial actions');
+run("state.view='arrears';pageArrears()");assert.match(page(),/Updating financial figures/);
+run("state.view='dashboard';state._dashboardSavingsVerified=false;state.data.savings=[]");
+
 // 4. Verification with the same server snapshot: savings appear, server
 // figures unchanged, collection totals kept (no "Updating" flash).
 run(`state.data.savings=[{id:'s1',member_id:'m1',group_id:'g1',recorded_by:'o1',amount:250,status:'approved',meeting_date:todayISO()}];

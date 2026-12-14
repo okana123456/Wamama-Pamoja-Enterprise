@@ -733,11 +733,14 @@ function dashboardShowsProvisionalFigures(){
     !state._portfolioRefreshFailed && state._financialSnapshot?.asOfDate===todayISO();
 }
 const VERIFYING_HTML='<span class="muted" style="font-size:14px;font-weight:500">Verifying…</span>';
+function dashboardSavingsPending(provisional){
+  return provisional && state._dashboardSavingsVerified!==true;
+}
 function provisionalFiguresNotice(){
   const checked=state._financialSnapshot?.checkedAt;
   return `<div class="notice notice-info" style="margin-bottom:14px" id="provisional-figures-notice">
     Loan balances, arrears and collections below are server totals${checked?' as of '+statementHtml(fmtDateTime(checked)):''}.
-    Savings figures are being verified and appear shortly.</div>`;
+    ${state._dashboardSavingsVerified?'Savings history has been checked. Other transaction histories are still loading.':'Savings figures are being verified and appear shortly.'}</div>`;
 }
 async function refreshFinancialSnapshot(loanIds=null,{incremental=false,prefetched=null}={}){
   if(!navigator.onLine || !state.staff) return false;
@@ -861,7 +864,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261214-cloudflare-install';
+const APP_RELEASE='20261214-parallel-history-loading';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -1832,6 +1835,7 @@ async function resetAccountData(){
   state._financialSnapshot=null;
   state._financialSnapshotAvailable=false;
   state._provisionalFigures=false;
+  state._dashboardSavingsVerified=false;
   cashSnapshots.clear();
   bookActivitySnapshots.clear();bookActivityErrors.clear();bookActivityRequests.clear();
   state._dashboardOfficerFilter='';
@@ -1859,21 +1863,51 @@ async function loadSettings(){
 // a long download cannot shift a page boundary and be skipped. A history
 // larger than the safety limit is reported as an error, never shown partially.
 const FULL_SYNC_PAGE_SIZE=1000,FULL_SYNC_MAX_ROWS=500000;
+// Cold history uses disjoint UUID ranges, with at most four HTTP requests in
+// flight across all tables. Each range still uses exact keyset pagination.
+const PARALLEL_HISTORY_TABLES=new Set(['pb_savings','pb_repayments','pb_excess_payments']);
+let fullSyncRequests=0;
+const fullSyncWaiters=[];
+async function boundedFullSyncQuery(query){
+  if(fullSyncRequests>=4) await new Promise(resolve=>fullSyncWaiters.push(resolve));
+  else fullSyncRequests++;
+  try{return await query;}
+  finally{const next=fullSyncWaiters.shift();if(next) next();else fullSyncRequests--;}
+}
 async function fetchBusinessTableRows(table){
-  const businessId=state.staff?.business_id;
-  const rows = [];
-  let lastId=null;
-  while(rows.length<FULL_SYNC_MAX_ROWS){
-    let query = sb.from(table).select(table==='pb_inventory'?SAFE_INVENTORY_COLUMNS:'*').order('id').limit(FULL_SYNC_PAGE_SIZE);
-    if (businessId) query = query.eq('business_id', businessId);
-    if (lastId!==null) query = query.gt('id', lastId);
-    const { data, error } = await query;
-    if(error) return { data: rows, error };
-    rows.push(...(data || []));
-    if(!data || data.length < FULL_SYNC_PAGE_SIZE) return { data: rows, error: null };
-    lastId=data[data.length-1].id;
+  const businessId=state.staff?.business_id,epoch=state._accountEpoch;
+  const partitions=PARALLEL_HISTORY_TABLES.has(table)?[
+    [null,'40000000-0000-0000-0000-000000000000'],
+    ['40000000-0000-0000-0000-000000000000','80000000-0000-0000-0000-000000000000'],
+    ['80000000-0000-0000-0000-000000000000','c0000000-0000-0000-0000-000000000000'],
+    ['c0000000-0000-0000-0000-000000000000',null]
+  ]:[[null,null]];
+  async function readPartition([lower,upper]){
+    const rows=[];let lastId=null;
+    while(rows.length<FULL_SYNC_MAX_ROWS){
+      if(epoch!==state._accountEpoch) return {data:[],error:{message:'Account changed during refresh.'}};
+      let query=sb.from(table).select(table==='pb_inventory'?SAFE_INVENTORY_COLUMNS:'*').order('id').limit(FULL_SYNC_PAGE_SIZE);
+      if(businessId) query=query.eq('business_id',businessId);
+      if(lastId!==null) query=query.gt('id',lastId);
+      else if(lower!==null) query=query.gte('id',lower);
+      if(upper!==null) query=query.lt('id',upper);
+      let result;
+      try{result=await boundedFullSyncQuery(query);}catch(error){return {data:[],error};}
+      const {data,error}=result;
+      if(error) return {data:[],error};
+      rows.push(...(data||[]));
+      if(!data || data.length<FULL_SYNC_PAGE_SIZE) return {data:rows,error:null};
+      lastId=data[data.length-1].id;
+    }
+    return {data:[],error:{message:`${table} exceeded the safe full-sync limit.`}};
   }
-  return { data: rows, error: { message: `${table} is larger than this browser can verify (${FULL_SYNC_MAX_ROWS} rows). Use server reports.` } };
+  const results=await Promise.all(partitions.map(readPartition));
+  const failed=results.find(result=>result.error);
+  if(failed) return {data:[],error:failed.error};
+  if(epoch!==state._accountEpoch) return {data:[],error:{message:'Account changed during refresh.'}};
+  const rows=results.flatMap(result=>result.data);
+  if(rows.length>=FULL_SYNC_MAX_ROWS) return {data:[],error:{message:`${table} exceeded the safe full-sync limit.`}};
+  return {data:rows,error:null};
 }
 
 async function fetchPagedBusinessRows(table, configureQuery){
@@ -1999,13 +2033,14 @@ async function loadBusinessTableOptimized(table){
   return result;
 }
 
-async function loadOptimizedTablesWithLimit(tables, concurrency=4){
+async function loadOptimizedTablesWithLimit(tables, concurrency=4,onResult=null){
   const results=new Array(tables.length);
   let nextIndex=0;
   async function worker(){
     while(nextIndex<tables.length){
       const index=nextIndex++;
       results[index]=await loadBusinessTableOptimized(tables[index]);
+      if(onResult) onResult(tables[index],results[index]);
     }
   }
   const workerCount=Math.min(Math.max(1,concurrency),tables.length);
@@ -2104,6 +2139,7 @@ async function loadAllFinancialData(){
   state._portfolioRefreshFailed = false;
   state._portfolioSyncSetupNeeded = false;
   state._provisionalFigures = false;
+  state._dashboardSavingsVerified=false;
   // getSession refreshes an expiring token without rotating a valid one.
   if(navigator.onLine){
     const { data: sessionData, error: sessionErr } = await sb.auth.getSession();
@@ -2142,27 +2178,8 @@ async function loadAllFinancialData(){
   // alongside the core tables. On a first (cold) load the large history
   // download would compete for bandwidth, so core tables go first. Results are
   // always applied in the same order: totals verify only with the full ledger.
-  const stageRequests=[];
-  const startStage=index=>{
-    if(!stageRequests[index]) stageRequests[index]=loadOptimizedTablesWithLimit(stages[index],index===1?3:4);
-    return stageRequests[index];
-  };
-  startStage(0);
-  if(cacheHits) startStage(1);
-  const snapshotPrefetch=prefetchFinancialSnapshot(await readSnapshotCache());
-  // The dashboard's collection totals are server figures too: request them now
-  // (selected period, and today for officer dashboards) instead of after render.
-  if(snapshotPrefetch && state.view==='dashboard'){
-    startCashTotalsRequest(dashDateRange());
-    startCashTotalsRequest({start:todayISO(),end:todayISO()});
-  }
-
-  for(let stageIndex=0;stageIndex<stages.length && !jwtBroken;stageIndex++){
-    const stageTables=stages[stageIndex];
-    const results=await startStage(stageIndex);
-    if(epoch!==state._accountEpoch) return;
-    results.forEach((r,i)=>{
-      const table=stageTables[i];
+  const applyTableResult=(table,r)=>{
+      if(epoch!==state._accountEpoch) return;
       const key=map[table];
       state._dataTablesLoading.delete(table);
       if(r.error || r.stale) state._dataTableErrors.add(table);
@@ -2180,12 +2197,41 @@ async function loadAllFinancialData(){
         const hydratedRows=Array.isArray(state.data[key])?state.data[key]:[];
         state.data[key]=hydratedRows.length?hydratedRows:readCachedDataKey(key);
       }
+      if(table==='pb_savings') state._dashboardSavingsVerified=!r.error && !r.stale;
+  };
+  const stageRequests=[];
+  const startStage=index=>{
+    if(!stageRequests[index]) stageRequests[index]=loadOptimizedTablesWithLimit(stages[index],index===1?3:4,index===0?null:(table,result)=>{
+      applyTableResult(table,result);
+      if(epoch===state._accountEpoch){
+        if(table==='pb_purchases'||table==='pb_purchase_lines') state.data.purchases.forEach(p=>{p.items=state.data.purchaseLines.filter(line=>line.purchase_id===p.id);});
+        applySupervisorDataScope();invalidateCollectionComplianceCache();scheduleRealtimeRender();
+      }
     });
+    return stageRequests[index];
+  };
+  startStage(0);
+  if(cacheHits) startStage(1);
+  const snapshotPrefetch=prefetchFinancialSnapshot(await readSnapshotCache());
+  // The dashboard's collection totals are server figures too: request them now
+  // (selected period, and today for officer dashboards) instead of after render.
+  if(snapshotPrefetch && state.view==='dashboard'){
+    startCashTotalsRequest(dashDateRange());
+    startCashTotalsRequest({start:todayISO(),end:todayISO()});
+  }
+
+  for(let stageIndex=0;stageIndex<stages.length && !jwtBroken;stageIndex++){
+    const stageTables=stages[stageIndex];
+    const results=await startStage(stageIndex);
+    if(epoch!==state._accountEpoch) return;
+    results.forEach((r,i)=>applyTableResult(stageTables[i],r));
     invalidateCollectionComplianceCache();
 
     // On a new device, make the operational screens usable before the much
     // larger savings and repayment histories finish their first local sync.
     if(stageIndex===0 && !jwtBroken){
+      // Independent tabs must not queue behind the complete repayment ledger.
+      startStage(1);startStage(2);
       await Promise.all([loadInventoryReferencePrices(),loadMemberMatchResolutions()]);
       if(epoch!==state._accountEpoch) return;
       state.data.purchases.forEach(p=>{
@@ -3668,6 +3714,7 @@ function isDepositReconciliationSavings(row){
 
 function pageDashboard(){
   const provisional=dashboardShowsProvisionalFigures();
+  const savingsPending=dashboardSavingsPending(provisional);
   if(!provisional && !financialFiguresReady()) return;
   if(!ensureCashTotals(dashDateRange())) return;
   const r = state.staff?.app_role || state.staff?.role || 'officer';
@@ -3731,8 +3778,8 @@ function pageDashboard(){
   if(state._financialSnapshotAvailable) officerStats.forEach((stat,id)=>{
     stat.repayments=periodCashTotals({start,end},id)?.amount||0;
   });
-  const officerPerf=[...officerStats.values()].sort((a,b)=>provisional?b.repayments-a.repayments:b.savings-a.savings);
-  const savingsCell=value=>provisional?VERIFYING_HTML:KES(value);
+  const officerPerf=[...officerStats.values()].sort((a,b)=>savingsPending?b.repayments-a.repayments:b.savings-a.savings);
+  const savingsCell=value=>savingsPending?VERIFYING_HTML:KES(value);
 
   const filterBtns = [
     ['today','Today'],['yesterday','Yesterday'],['week','This week'],['month','This Month'],['3months','Last 3 months'],['custom','Custom']
@@ -3754,11 +3801,11 @@ function pageDashboard(){
     </div>
 
     <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-      <div class="kpi k-primary"><div class="l">Savings collected</div><div class="v">${savingsCell(totalSavings)}</div><div class="d">${provisional?'loading savings history':savings.length+' entries'}</div></div>
+      <div class="kpi k-primary"><div class="l">Savings collected</div><div class="v">${savingsCell(totalSavings)}</div><div class="d">${savingsPending?'loading savings history':savings.length+' entries'}</div></div>
       <div class="kpi"><div class="l">Outstanding P + I</div><div class="v">${KES(outstandingBal)}</div><div class="d">${activeLoans.length} active loans</div></div>
       <div class="kpi"><div class="l">Outstanding principal</div><div class="v">${KES(outstandingPrincipal)}</div><div class="d">principal only</div></div>
       <div class="kpi k-success"><div class="l">Repayments received</div><div class="v">${KES(totalRepay)}</div><div class="d">Interest ${KES(interestEarned)}</div></div>
-      <div class="kpi k-warn"><div class="l">Members</div><div class="v">${state._dataTablesLoading?.has('pb_members')||state._dataTableErrors?.has('pb_members')?VERIFYING_HTML:state.data.members.length}</div><div class="d">${provisional?'loan eligibility: verifying…':eligibleCount+' loan-eligible'}</div></div>
+      <div class="kpi k-warn"><div class="l">Members</div><div class="v">${state._dataTablesLoading?.has('pb_members')||state._dataTableErrors?.has('pb_members')?VERIFYING_HTML:state.data.members.length}</div><div class="d">${savingsPending?'loan eligibility: verifying…':eligibleCount+' loan-eligible'}</div></div>
       <div class="kpi"><div class="l">Inventory value</div><div class="v">${KES(invValue)}</div><div class="d">${state.data.inventory.length} assets</div></div>
       <div class="kpi k-primary"><div class="l">Groups</div><div class="v">${state.data.groups.length}</div><div class="d">${state.data.groups.filter(g=>g.status==='active').length} active</div></div>
       <div class="kpi k-success"><div class="l">Loans closed</div><div class="v">${closedLoans}</div><div class="d">in selected period</div></div>
@@ -3769,12 +3816,12 @@ function pageDashboard(){
 
     <div style="display:flex;flex-direction:column;gap:16px;margin-top:4px">
       <div class="card" style="min-width:0">
-        <div class="card-head"><h3>Recent savings</h3><div class="sub">${provisional?'Verifying…':savings.length+' entries'}</div></div>
+        <div class="card-head"><h3>Recent savings</h3><div class="sub">${savingsPending?'Verifying…':savings.length+' entries'}</div></div>
         <div style="overflow-x:auto">
           <table class="tbl">
             <thead><tr><th>Date</th><th>Member</th><th>Group</th><th class="num">Amount</th></tr></thead>
             <tbody>
-              ${provisional?`<tr><td colspan="4"><div class="empty" style="padding:20px 0"><h4>Loading savings history…</h4></div></td></tr>`:savings.slice(0,8).map(s => {
+              ${savingsPending?`<tr><td colspan="4"><div class="empty" style="padding:20px 0"><h4>Loading savings history…</h4></div></td></tr>`:savings.slice(0,8).map(s => {
                 const m = state.data.members.find(x=>x.id===s.member_id);
                 const g = state.data.groups.find(x=>x.id===s.group_id);
                 return `<tr><td style="white-space:nowrap">${fmtDate(s.meeting_date)}</td><td>${m?.full_name||'—'}</td><td>${g?.name||'—'}</td><td class="num">${KES(s.amount)}</td></tr>`;
