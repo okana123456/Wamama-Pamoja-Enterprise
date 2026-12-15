@@ -864,7 +864,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261214-parallel-history-loading';
+const APP_RELEASE='20261215-order-member-search';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -8271,7 +8271,7 @@ function ordUpdateSummary(){
   _updateOrderTotalSummary();
 }
 function filterOrderMembers(){
-  const q = ($('ord-mem-search').value||'').toLowerCase();
+  const q = cleanMemberText($('ord-mem-search').value);
   const list = $('ord-mem-list'); if(!list) return;
   const r = state.staff?.app_role || state.staff?.role || 'officer';
   const canSeeAll = state.staff.role === 'admin' || r === 'ceo' || r === 'branch_manager' || r === 'inventory_officer' || r === 'storekeeper';
@@ -8282,7 +8282,7 @@ function filterOrderMembers(){
       const grp = state.data.groups.find(g => g.id === m.group_id);
       if(!grp || grp.officer_id !== state.staff.id) return false;
     }
-    return m.full_name.toLowerCase().includes(q) || (m.national_id||'').includes(q);
+    return cleanMemberText(m.full_name).includes(q) || cleanMemberText(m.national_id).includes(q);
   }).slice(0,10);
   list.style.display = matches.length ? 'block' : 'none';
   list.innerHTML = matches.map(m=>{
