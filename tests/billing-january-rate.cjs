@@ -1,0 +1,11 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8');
+const start=html.indexOf("const GOLD_BILLING_START_MONTH=");
+const code=html.slice(start,html.indexOf('function billingTodayParts()',start));
+const context={state:{staff:{business_id:'b3462eea-1c92-4411-9507-fb6c0b31ba28'},billing:{cycleMonth:'2026-12-01'}},billingMonthISO:()=> '2027-01-01'};
+vm.createContext(context);vm.runInContext(code,context);
+for(const [month,amount] of [['2026-12-01',6000],['2027-01-01',10000],['2027-02-01',10000]]) assert.equal(vm.runInContext(`subscriptionAmountForMonth('${month}')`,context),amount);
+assert.equal(vm.runInContext("subscriptionAmountForMonth('2027-01-01','another-business')",context),6000);
+assert.equal(vm.runInContext('monthlySubscriptionLabel()',context),'KES 6,000','December bill stays 6000 even when current month is January');
+context.state.billing.cycleMonth='2027-01-01';assert.equal(vm.runInContext('monthlySubscriptionLabel()',context),'KES 10,000');
+console.log('PASS: December, January, future months, overdue December label and business isolation.');
