@@ -113,7 +113,10 @@ run(`state.data.groups=[{id:'group-old',officer_id:'owner-old'},{id:'group-new',
   run(`readFinancialCache=async()=>({fullSyncAt:100,reconciledAt:150,savedAt:200});
     writeFinancialCache=async(...args)=>{globalThis.cacheWrite=args;};toast=()=>{};`);
   await run(`persistPartialFinancialCache('pb_repayments',[])`);
-  assert.deepEqual(Array.from(sandbox.cacheWrite).slice(2),[100,150,200]);
+  assert.deepEqual(Array.from(sandbox.cacheWrite).slice(2,5),[100,150,200]);
+  run(`readFinancialCache=async()=>({fullSyncAt:100,reconciledAt:150,savedAt:200,ledgerRevision:'7'});`);
+  await run(`persistPartialFinancialCache('pb_repayments',[])`);
+  assert.deepEqual(Array.from(sandbox.cacheWrite).slice(2),[100,150,200,'7'],'pending-only refresh preserves cursor and deletion version');
   // A server snapshot heals a previously cached wrong balance using only affected loans.
   run(`sb.rpc=async()=>({data:{version:1,authorized:true,complete:true,visibleLoanIds:['loan-a'],asOfDate:todayISO(),checkedAt:'2026-09-25T09:00:00Z',rows:[{id:'loan-a',paid:150,principalPaid:120,interestPaid:30,repaymentCount:1,repaymentUpdatedAt:null,status:'active',start_date:'2026-09-17',weekly_installment:100,loan_value:800,total_payable:1000,arrears:45,outstandingPI:850,group_id:'group-new',officer_id:'owner-new'}]}});
     fetchPagedBusinessRows=async()=>({data:[{id:'fixed',loan_id:'loan-a',amount:150,principal:120,interest:30,status:'approved',meeting_date:'2026-09-17'}]});`);

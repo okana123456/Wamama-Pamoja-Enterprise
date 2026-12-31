@@ -426,14 +426,14 @@ function safeInventoryRows(rows){
     return safe;
   });
 }
-async function writeFinancialCache(table,rows,fullSyncAt,reconciledAt=Date.now(),savedAt=Date.now()){
+async function writeFinancialCache(table,rows,fullSyncAt,reconciledAt=Date.now(),savedAt=Date.now(),ledgerRevision=null){
   const key=financialCacheKey(table);
   try{
     const db=await openFinancialCache();
     await new Promise((resolve,reject)=>{
       const request=db.transaction('tables','readwrite').objectStore('tables').put({
         key, rows:table==='pb_inventory'?safeInventoryRows(rows):rows||[], fullSyncAt:fullSyncAt||Date.now(),
-        reconciledAt:reconciledAt||Date.now(), savedAt
+        reconciledAt:reconciledAt||Date.now(), savedAt, ledgerRevision
       });
       request.onsuccess=()=>resolve();
       request.onerror=()=>reject(request.error);
@@ -445,7 +445,7 @@ async function persistPartialFinancialCache(table,rows){
   const cached=await readFinancialCache(table);
   // A pending-only or realtime refresh is not a complete delta sync. Preserve
   // the last verified cursor so approvals/voids on other rows are still fetched.
-  if(cached && epoch===state._accountEpoch) await writeFinancialCache(table,rows,cached.fullSyncAt,cached.reconciledAt,cached.savedAt);
+  if(cached && epoch===state._accountEpoch) await writeFinancialCache(table,rows,cached.fullSyncAt,cached.reconciledAt,cached.savedAt,cached.ledgerRevision);
 }
 
 function currentFinancialSnapshotRow(loanId){
@@ -864,7 +864,7 @@ window.addEventListener('focus',refreshFinancialFiguresIfStale);
 document.addEventListener('visibilitychange',refreshFinancialFiguresIfStale);
 setInterval(refreshFinancialFiguresIfStale,5*60*1000);
 // This tiny static check uses website hosting, never a Supabase data request.
-const APP_RELEASE='20261219-january-gold-billing';
+const APP_RELEASE='20261231-compact-ledger-sync';
 let appUpdateAvailable=false,appUpdateReloading=false,appUpdateCheckAt=0,appUpdateRequest=null;
 let appUpdateTargetVersion=null;
 function canApplyAppUpdate(){
@@ -1818,6 +1818,8 @@ async function signOut(){
 }
 async function resetAccountData(){
   state._accountEpoch++;
+  state._hydratedTableCaches=null;
+  compactLedgerUnavailable=false;
   state._memberMatchResolutions=[];
   state._memberActivityOpen=false;state._memberActivityFilters={};state._memberActivitySelection=new Set();state._memberActivityPage=0;
   state._goldPackageNoticeDismissed=false;
@@ -1991,14 +1993,86 @@ async function removeDeletedCachedRows(table,rows){
   return {data:kept,error:null};
 }
 
+// Compact transport is optional until the additive database setup is installed.
+// Only a missing-function response uses the old loader; permission, network and
+// malformed-page failures must never turn an incomplete ledger into success.
+let compactLedgerUnavailable=false;
+const COMPACT_LEDGER_TABLES=new Set(['pb_savings','pb_repayments','pb_excess_payments']);
+async function fetchCompactLedgerRows(table,cached){
+  if(compactLedgerUnavailable || typeof sb.rpc!=='function' || !COMPACT_LEDGER_TABLES.has(table)) return null;
+  const epoch=state._accountEpoch;
+  const canDelta=Array.isArray(cached?.rows) && typeof cached.ledgerRevision==='string' &&
+    Number.isFinite(Number(cached.savedAt)) && Number(cached.savedAt)>0 &&
+    Date.now()-Number(cached.fullSyncAt||0)<INCREMENTAL_FULL_SYNC_MS;
+  let since=canDelta?new Date(Math.max(0,Number(cached.savedAt)-30000)).toISOString():null;
+  let revision=canDelta?cached.ledgerRevision:null;
+  for(let attempt=0;attempt<2;attempt++){
+    const rows=[];let after=null,checkedAt=null,columns=null;
+    while(rows.length<FULL_SYNC_MAX_ROWS){
+      if(epoch!==state._accountEpoch) return {data:[],error:{message:'Account changed during refresh.'}};
+      let result;
+      try{result=await boundedFullSyncQuery(sb.rpc('pb_compact_ledger_page',{
+        p_table:table,p_since:since,p_after:after,p_revision:revision,p_limit:2000
+      }));}catch(error){return {data:[],error};}
+      if(epoch!==state._accountEpoch) return {data:[],error:{message:'Account changed during refresh.'}};
+      if(result.error){
+        if(result.error.code==='PGRST202' || result.error.code==='42883'){
+          compactLedgerUnavailable=true;return null;
+        }
+        return {data:[],error:result.error};
+      }
+      const page=result.data;
+      if(page?.version!==1 || typeof page.revision!=='string') return {data:[],error:{message:'Invalid ledger response.'}};
+      if(page.reset){since=null;revision=null;break;}
+      if(!Array.isArray(page.columns) || !page.columns.includes('id') ||
+        !Array.isArray(page.rows) || page.rows.length>2000 || !Number.isFinite(Date.parse(page.checkedAt)) ||
+        (columns && JSON.stringify(columns)!==JSON.stringify(page.columns)) ||
+        (revision!==null && revision!==page.revision)) return {data:[],error:{message:'Invalid ledger page.'}};
+      columns=page.columns;revision=page.revision;checkedAt=checkedAt||page.checkedAt;
+      const idIndex=columns.indexOf('id');
+      let previous=after;
+      for(const values of page.rows){
+        if(!Array.isArray(values) || values.length!==columns.length || typeof values[idIndex]!=='string' ||
+          (previous!==null && values[idIndex]<=previous)) return {data:[],error:{message:'Invalid ledger row order.'}};
+        previous=values[idIndex];
+        rows.push(Object.fromEntries(columns.map((column,index)=>[column,values[index]])));
+      }
+      if(page.nextId===null){
+        let data=rows;
+        if(since!==null && rows.length){
+          const merged=new Map(cached.rows.map(row=>[row.id,row]));
+          rows.forEach(row=>merged.set(row.id,row));data=[...merged.values()];
+        }else if(since!==null) data=cached.rows;
+        return {data,error:null,serverCheckedAt:checkedAt,ledgerRevision:revision,fullReload:since===null};
+      }
+      if(page.nextId!==previous || page.nextId===after || !page.rows.length) return {data:[],error:{message:'Invalid ledger cursor.'}};
+      after=page.nextId;
+      // Let input and paint run between bounded pages on low-memory phones.
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(since!==null || revision!==null) return {data:[],error:{message:'Ledger exceeded its safe sync limit.'}};
+  }
+  return {data:[],error:{message:'Ledger changed during refresh. Please retry.'}};
+}
+
 async function loadBusinessTableOptimized(table){
   const syncStartedAt=Date.now();
   const epoch=state._accountEpoch;
   if(!INCREMENTAL_CACHE_TABLES.has(table)) return fetchBusinessTableRows(table);
-  const cached=await readFinancialCache(table);
+  const hydrated=state._hydratedTableCaches;
+  const cached=hydrated?.has(table)?hydrated.get(table):await readFinancialCache(table);
+  hydrated?.delete(table);
   const cancelled=()=>epoch!==state._accountEpoch;
   const cancelledResult=()=>({data:[],error:{message:'Account changed during refresh.'}});
   if(cancelled()) return cancelledResult();
+  const compact=await fetchCompactLedgerRows(table,cached);
+  if(cancelled()) return cancelledResult();
+  if(compact){
+    if(!compact.error) await writeFinancialCache(table,compact.data,
+      compact.fullReload?syncStartedAt:cached.fullSyncAt,syncStartedAt,
+      Date.parse(compact.serverCheckedAt),compact.ledgerRevision);
+    return compact;
+  }
   if(ALWAYS_FULL_SYNC_TABLES.has(table)){
     const result=await fetchBusinessTableRows(table);
     if(cancelled()) return cancelledResult();
@@ -2050,19 +2124,23 @@ async function loadOptimizedTablesWithLimit(tables, concurrency=4,onResult=null)
 
 async function hydrateDataFromFinancialCache(tables,map){
   const epoch=state._accountEpoch;
-  const cachedResults=await Promise.all(tables.map(table=>readFinancialCache(table)));
-  if(epoch!==state._accountEpoch) return 0;
+  // Reuse these exact row arrays during sync rather than structured-cloning
+  // every large ledger from IndexedDB twice in the same startup. Read one table
+  // at a time so refresh does not clone every old ledger simultaneously.
+  const hydrated=new Map();state._hydratedTableCaches=hydrated;
   let cacheHits=0;
-  tables.forEach((table,index)=>{
+  for(const table of tables){
     const key=map[table];
-    const cached=cachedResults[index];
+    const cached=await readFinancialCache(table);
+    if(epoch!==state._accountEpoch) return 0;
+    hydrated.set(table,cached);
     if(cached && Array.isArray(cached.rows)){
       state.data[key]=cached.rows;
       cacheHits++;
     }else{
       state.data[key]=[];
     }
-  });
+  }
   if(cacheHits){
     state.data.purchases.forEach(p=>{
       p.items=state.data.purchaseLines.filter(line=>line.purchase_id===p.id);
@@ -2951,9 +3029,9 @@ function renderShell(){
         </div>
         <nav class="nav">
           <div class="nav-section">Operations</div>
-          ${primary.map(i => `<a class="${state.view===i.k?'active':''}" onclick="go('${i.k}')"><span class="icn">${i.icon}</span>${i.label}</a>`).join('')}
+          ${primary.map(i => `<a data-nav-view="${i.k}" class="${state.view===i.k?'active':''}" onclick="go('${i.k}')"><span class="icn">${i.icon}</span>${i.label}</a>`).join('')}
           ${admin.length ? `<div class="nav-section">Administration</div>` : ''}
-          ${admin.map(i => `<a class="${state.view===i.k?'active':''}" onclick="go('${i.k}')"><span class="icn">${i.icon}</span>${i.label}</a>`).join('')}
+          ${admin.map(i => `<a data-nav-view="${i.k}" class="${state.view===i.k?'active':''}" onclick="go('${i.k}')"><span class="icn">${i.icon}</span>${i.label}</a>`).join('')}
         </nav>
         <div class="sidebar-footer">
           <button type="button" class="btn btn-outline" style="margin-bottom:10px" data-install-app onclick="window.WamamaInstall?.open()">Install app</button><br>
@@ -2985,10 +3063,10 @@ function renderShell(){
         </header>
         <div class="content" id="page"></div>
         <nav class="bottom-nav">
-          <a class="${state.view==='dashboard'?'active':''}" onclick="go('dashboard')">${dashIcon()}<span>Home</span></a>
-          <a class="${state.view==='groups'||state.view==='members'?'active':''}" onclick="go('${primary.find(p=>p.k==='groups')?'groups':'members'}')">${groupsIcon()}<span>Groups</span></a>
-          <a class="${state.view==='meeting'?'active':''}" onclick="go('meeting')">${meetingIcon()}<span>Meeting</span></a>
-          <a class="${state.view==='loans'?'active':''}" onclick="go('loans')">${loanIcon()}<span>Loans</span></a>
+          <a data-nav-view="dashboard" class="${state.view==='dashboard'?'active':''}" onclick="go('dashboard')">${dashIcon()}<span>Home</span></a>
+          <a data-nav-view="groups" data-nav-group="members" class="${state.view==='groups'||state.view==='members'?'active':''}" onclick="go('${primary.find(p=>p.k==='groups')?'groups':'members'}')">${groupsIcon()}<span>Groups</span></a>
+          <a data-nav-view="meeting" class="${state.view==='meeting'?'active':''}" onclick="go('meeting')">${meetingIcon()}<span>Meeting</span></a>
+          <a data-nav-view="loans" class="${state.view==='loans'?'active':''}" onclick="go('loans')">${loanIcon()}<span>Loans</span></a>
         </nav>
       </div>
     </div>`;
@@ -3019,7 +3097,19 @@ function go(view, ctx=null){
     sessionStorage.setItem('pb_restore_ctx', JSON.stringify(ctx||null));
   }catch{}
   toggleSidebar(false);
-  render();
+  // Navigation keeps the existing frame, sidebar scroll and account controls.
+  // Full renders still rebuild it after permission/profile/billing changes.
+  const title=$('page-title');
+  if(state.session && !isSubscriptionLocked() && $('page') && title){
+    const freshness=$('financial-freshness')?.textContent||'';
+    title.innerHTML=`${pageTitle()}<small id="financial-freshness" style="display:block;font-size:10px;font-weight:normal"></small>`;
+    if($('financial-freshness')) $('financial-freshness').textContent=freshness;
+    document.querySelectorAll('[data-nav-view]').forEach(link=>{
+      const target=link.getAttribute('data-nav-view');
+      link.classList.toggle('active',target===view || (link.getAttribute('data-nav-group')==='members' && (view==='groups'||view==='members')));
+    });
+    renderPage();
+  }else render();
 }
 function toggleSidebar(force){
   const s = $('sidebar'), sc = $('scrim');

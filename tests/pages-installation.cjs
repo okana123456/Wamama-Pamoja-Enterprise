@@ -32,6 +32,7 @@ vm.runInNewContext(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8'), {
 let responses = 0;
 swHandlers.fetch({ request: { method: 'GET', url: 'https://example.pages.dev/' }, respondWith() { responses++; } });
 swHandlers.fetch({ request: { method: 'GET', url: 'https://hqxanetwkvmcfaaewnzl.supabase.co/rest/v1/pb_loans' }, respondWith() { responses++; } });
+swHandlers.fetch({ request: { method: 'GET', url: 'https://example.pages.dev/vendor/supabase-2.119.0.js' }, respondWith() { responses++; } });
 swHandlers.fetch({ request: { method: 'POST', url: 'https://example.pages.dev/test' }, respondWith() { responses++; } });
 assert.equal(responses, 1); assert.equal(fetched[0].cache, 'no-store');
 const events = {}; let registered = false, updated = false, prompted = false, shown = false;
