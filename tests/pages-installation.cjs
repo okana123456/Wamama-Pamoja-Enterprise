@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
+const vercelConfig=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));
+assert.equal(vercelConfig.outputDirectory,'dist','Vercel must serve the browser allowlist, never the repository root');
+assert.equal(vercelConfig.buildCommand,'node scripts/build-pages.cjs');
 require('../scripts/build-pages.cjs');
 const dist = path.join(root, 'dist');
 const files = fs.readdirSync(dist, { recursive: true }).filter(f => fs.statSync(path.join(dist, f)).isFile());
