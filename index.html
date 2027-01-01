@@ -2363,7 +2363,8 @@ function scheduleRealtimeRender(){
   if(realtimeRenderTimer) return;
   realtimeRenderTimer = setTimeout(() => {
     realtimeRenderTimer = null;
-    if(['mem-search','loan-search','inv-search'].includes(document.activeElement?.id)){
+    if(['mem-search','loan-search','inv-search'].includes(document.activeElement?.id) ||
+      document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]')){
       scheduleRealtimeRender();
       return;
     }
@@ -11644,7 +11645,7 @@ let _savingsDuplicatesOnly = false;
 let _savingsSearch = '';
 let _selectedSavingsIds = new Set();
 let _savingsLedgerPage = 0;
-const LEDGER_PAGE_SIZE = 100;
+const LEDGER_PAGE_SIZE = 50;
 
 function savingsDateRange(){
   const now = new Date();

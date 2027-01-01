@@ -1,6 +1,6 @@
 # Wamama performance work: compatible transport stage
 
-Status: tested locally, not deployed. Branch `perf/compact-ledger-sync`. Database setup must be run by the owner on project `hqxanetwkvmcfaaewnzl`. Neither production website nor business records were changed by this work. The request to skip sign-in was followed; authenticated live measurements remain unavailable.
+Status: tested locally; owner confirmed compact SQL installed with signed-in access allowed and signed-out access denied, then approved production publication. Branch `perf/compact-ledger-sync`. No financial rows were changed by this work. The request to skip sign-in was followed; authenticated live measurements remain unavailable. Deployment verification is recorded in the task output report after publication.
 
 ## Measurements
 
@@ -33,11 +33,11 @@ Sixteen relevant local checks passed: compact-ledger-sync, compact-ledger-sync-s
 - `release.json`: staged release identifier `20261231-compact-ledger-sync`.
 - New transport, SQL, navigation and cache tests; existing financial-cursor and packaging tests extended to cover the new behavior.
 
-## Next owner step
+## Owner confirmation
 
-1. Confirm a current database backup. In the dashboard check project ID **hqxanetwkvmcfaaewnzl**, Wamama Pamoja; do not run this on another system.
-2. Run `wamama-compact-ledger-sync.sql` once. It is safe to rerun. Expected final result: `Compact ledger transport installed; financial rows unchanged`, signed_in_allowed=true, signed_out_allowed=false.
-3. Send the result. Current websites continue to use their existing loader until a frontend release is separately approved. This SQL does not activate the branch or publish either website.
+The owner returned `Compact ledger transport installed; financial rows unchanged,true,false` and authorized publication. No additional SQL is needed for this compatible release. The separate experimental windowed-loader files were kept outside the deployment because browser integration is unfinished.
+
+The release also limits savings/repayment tables to 50 displayed rows per page while retaining full filtered totals, and defers background redraws while any input, textarea, select or editable field has focus. The realtime regression test verifies redraw resumes after focus leaves the field.
 
 ## Remaining work and rollout limits
 
